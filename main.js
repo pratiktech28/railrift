@@ -21,7 +21,8 @@ function setMode(value){
  if(value!=='play'){music(false);cancelAnimationFrame(raf)}
  if(value==='menu')$('high').textContent=display.format(highScore);
  document.body.dataset.state=mode=value;$('overlay').hidden=mode==='menu'||mode==='play';document.activeElement?.blur()}
-const music=soundtrack();
+let musicState='idle';
+const music=soundtrack(()=>sound,state=>{musicState=state;audioLabel()});
 let neon=false,highScore=0;
 try{
  neon=localStorage.getItem('rr.sky')==='neon';
@@ -45,9 +46,14 @@ if(matchMedia('(hover:hover) and (prefers-reduced-motion:no-preference)').matche
  })
 }
 function icon(name){return '<svg aria-hidden="true"><use href="#'+name+'"/></svg>'}
-function audioLabel(){$('audio').innerHTML=icon(muted?'mute':'sound');$('audio').ariaLabel=muted?'Enable sound':'Mute sound'}
+function audioLabel(){
+ const button=$('audio'),retry=musicState==='retry';
+ button.dataset.music=muted?'muted':musicState;
+ button.innerHTML=icon(muted||retry?'mute':'sound');
+ button.ariaLabel=button.title=retry?'Retry music':muted?'Enable sound':'Mute sound';
+}
 audioLabel();
-function unlock(){if(muted)return;try{sound??=new (window.AudioContext||window.webkitAudioContext)();if(sound.state==='suspended')sound.resume()}catch{}}
+function unlock(){if(muted)return;try{sound??=new (window.AudioContext||window.webkitAudioContext)();if(sound.state!=='running')sound.resume().catch(()=>{})}catch{}}
 function blip(from,to,duration,level=.045,type='sine',delay=0){
  if(muted||!sound)return;
  const o=sound.createOscillator(),g=sound.createGain(),t=sound.currentTime+delay;
@@ -55,7 +61,10 @@ function blip(from,to,duration,level=.045,type='sine',delay=0){
  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(level,t+.009);g.gain.exponentialRampToValueAtTime(.0001,t+duration);
  o.connect(g);g.connect(sound.destination);o.start(t);o.stop(t+duration+.01)
 }
-$('audio').onclick=()=>{muted=!muted;unlock();music(!muted&&mode==='play');audioLabel();saved();blip(710,950,.18)};
+$('audio').onclick=()=>{
+ if(musicState!=='retry')muted=!muted;
+ unlock();music(!muted&&(mode==='play'||requested));audioLabel();saved();blip(710,950,.18)
+};
 if(!document.fullscreenEnabled)$('expand').hidden=true;
 $('expand').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{}};
 document.addEventListener("fullscreenchange",()=>$('expand').innerHTML=icon(document.fullscreenElement?'small':'full'));
@@ -110,7 +119,7 @@ function finish(){
 $('back').onclick=home;$('how').onclick=help;$('go').onclick=start;$('stop').onclick=pause;
 $('menu').onclick=home;$('again').onclick=proceed;
 function proceed(){
- if(mode==='pause'){setMode('play');music(!muted);last=performance.now();unlock();raf=requestAnimationFrame(loop)}
+ if(mode==='pause'){setMode('play');unlock();music(!muted);last=performance.now();raf=requestAnimationFrame(loop)}
  else if(mode==='error')location.reload();
  else if(mode!=='end'||performance.now()-endTime>260)start()
 }
@@ -127,7 +136,7 @@ function start(){
  if(mode==='play')return;
  unlock();
  if(failed){showError();return}
- if(!requested)music(!muted,true);
+ if(!requested&&!document.hidden)music(!muted,true);
  if(!ready){
   requested=true;
   document.body.classList.add('preparing');
@@ -308,7 +317,7 @@ addEventListener('pointermove',swipe);addEventListener('pointerup',e=>{swipe(e);
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){music(false);pause()}
 });
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&requested&&ready){music(!muted);start()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&requested){music(!muted,true);if(ready)start()}});
 $('powers').innerHTML=Object.entries(powers).map(([id,p])=>'<div hidden class="effect" id="'+id+'Timer" style="--tone:'+p.color+'"><span>'+p.short+'</span><b></b></div>').join('');
 gfx=graphics($('stage'),$('mirror'),()=>{
  ready=true;document.body.dataset.ready='true';

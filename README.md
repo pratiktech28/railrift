@@ -22,7 +22,7 @@ Jump over pipes and low roadwork barriers, slide under shutters, lasers and sign
 
 Choose **Sunset** for shifting golden-hour light or **Neon** for a cool night run. Each metre scores one point and every earned coin adds ten points, including checkpoint bonuses. Spending coins on gear never reduces your record. The speed curve starts at 12.7 m/s and approaches 29 m/s before Turbo.
 
-The original 45-second instrumental loop starts on Play. The speaker button controls music and sound effects together. Pausing the run pauses the music. Audio loads separately from the game.
+**Adrenaline** is an original 48-second drum-and-bass loop at 160 BPM. It loads during the menu and starts on Play. A cyan speaker ring indicates playback. Tap the speaker to mute or re-enable the music and effects together. A Retry label appears if playback fails. Pause freezes the beat, Resume continues it, and a fresh run starts from the downbeat.
 
 ## Rewards
 
@@ -58,6 +58,7 @@ After building, run the Chromium checks for touch, keyboard, collision handling,
 node --test
 npx playwright install chromium
 npm test
+node audio-check.cjs
 ```
 
 For an existing Chromium install, set `CHROME_BIN` to its executable. The tests inject controls into an in-memory build so you can advance the game clock deterministically.
