@@ -2,7 +2,8 @@ import {world,mirrorRect} from './world.js';
 // Rendering owns all meshes. The game sends only the latest visible frame.
 function createRenderer(canvas,size){
  const scene=world(canvas,size),active=new Map();
- return ({state,dt,items,effects,size,reduce})=>{
+ return ({state,dt,items,effects,size,reduce,atlas})=>{
+  if(atlas){scene.setAtlas(atlas);return}
   if(size)scene.resize(size,state.sharp);
   if(reduce)scene.reduce();
   scene.placeCoins(items);
@@ -24,11 +25,13 @@ export function runWorker(){
   try{
    if(data.canvas)paint=createRenderer(data.canvas,data.size);
    paint(data);
-   self.postMessage('painted')
+   if(!data.atlas)self.postMessage('painted')
   }catch(e){self.postMessage({error:String(e)})}
  }
 }
 export function graphics(mount,mirror,onReady,onError){
+ const photo=new Image();
+ photo.decoding='async';photo.src='city.webp';
  let worker,paint,canvas,ready=false,waiting=false,pendingSize,reduce=false,queued=null,effects=[],watchdog,stamp=0,slow=0;
  function size(){
   const w=innerWidth,h=innerHeight,[mw,mh,mt]=mirrorRect(w,h);
@@ -49,7 +52,12 @@ export function graphics(mount,mirror,onReady,onError){
  const first={state:{x:0,slide:0,jump:0,phase:0,lean:0,metres:0,time:0,pressure:0,crash:0},items:[[0,'coin',0,1,-6,0],[1,'jump',0,0,-37,0],[2,'train',0,0,-60,0],[3,'slide',3.25,0,-76,0],[4,'magnet',3.25,1,-96,0]],effects:[],dt:0};
  function complete(){
   if(ready)return;
-  clearTimeout(watchdog);ready=true;onReady()
+  clearTimeout(watchdog);ready=true;onReady();
+  // Keep play independent of the optional detail texture.
+  photo.decode().then(()=>createImageBitmap(photo)).then(atlas=>{
+   if(worker)worker.postMessage({atlas},[atlas]);
+   else paint({atlas})
+  }).catch(()=>{})
  }
  function fallback(){
   clearTimeout(watchdog);worker?.terminate();worker=null;

@@ -16,7 +16,7 @@ Race along three elevated tracks above a city at sunset. Follow the coin trail, 
 | Slide | ↓ or S | Swipe down |
 | Pause or resume | P or Escape | Pause or Resume |
 
-Jump over pipes and low barriers, slide under lasers and signs, and switch tracks to avoid crates and trains. An unprotected collision brings the express closer for nine seconds. A second hit during that window ends the run.
+Jump over pipes and low roadwork barriers, slide under shutters, lasers and signs, and switch tracks to avoid crates and trains. An unprotected collision brings the express closer for nine seconds. A second hit during that window ends the run.
 
 ## Score and soundtrack
 
@@ -26,10 +26,15 @@ The original 45-second instrumental loop starts on Play. The speaker button cont
 
 ## Rewards
 
-- Earn 10 coins every 100 m, another 10 for a clean section and 30 extra at each 500 m milestone.
+- Earn 20 coins every 100 m, another 15 for a clean section and 60 extra at each 500 m milestone.
+- Each gate has a nine-pickup trail. Purple gems replace one coin every fourth gate and pay 15 coins, or 30 with Double coins. A booster follows every second gate starting at gate three.
 - Double coins doubles track pickups for nine seconds. Magnet attracts coins for eight seconds. Shield absorbs one hit. Turbo smashes through obstacles for five seconds.
 - Open **Gear** to spend coins on Glacier (100), Voltage (300) or Gold rush (650). Switch from Auto to Sharp for a higher rendering resolution.
 - Best score, distance, lighting, wallet, outfits and preferences are saved in the current browser for this site. Clearing site data clears progress.
+
+## City rendering
+
+Four original facade textures share one WebP atlas. The renderer starts with locally drawn windows, then replaces them with the detailed brick, glass, balcony and hotel textures after decoding. Roof equipment, balconies, rails and signals use instanced geometry across two repeating sections.
 
 ## Run locally
 
@@ -50,6 +55,7 @@ Open [localhost:8080](http://localhost:8080/). Rebuild after changing the source
 After building, run the Chromium checks for touch, keyboard, collision handling, rewards and saved gear.
 
 ```sh
+node --test
 npx playwright install chromium
 npm test
 ```

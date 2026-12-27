@@ -1,4 +1,4 @@
-import {outfits,powers,cruise,ahead,long,low,high,gate} from './upgrades.js';
+import {outfits,powers,cruise,ahead,long,low,high,gate,spacing,award,booster} from './upgrades.js';
 import {laneWidth} from './world.js';
 import {graphics,runWorker} from './graphics.js';
 import {points} from './scoring.js';
@@ -76,7 +76,7 @@ function help(){
  modal('help','How to play','PRATIK  /  RUNNER 28',
  'Follow the coins. Earn 1 point per metre and 10 per coin, including bonuses.'+
  '<div class="guide"><span><i>←</i><i>→</i> Switch lanes</span><span>Swipe sideways</span><span><i>↑</i> Jump</span><span>Swipe up</span><span><i>↓</i> Slide</span><span>Swipe down</span></div>'+
- 'Jump barriers and pipes. Slide under red signs and lasers. Dodge crates and moving trains.<br><br><b>2×</b> doubles coins. <b>Magnet</b> pulls them in. <b>Shield</b> absorbs a hit. <b>Turbo</b> smashes through obstacles. Two unshielded hits within nine seconds end the run.','PLAY')
+ 'Purple gems pay 15 coins. Jump low barriers and pipes. Slide under shutters, red signs and lasers. Dodge crates and moving trains.<br><br><b>2×</b> doubles coins. <b>Magnet</b> pulls them in. <b>Shield</b> absorbs a hit. <b>Turbo</b> smashes through obstacles. Two unshielded hits within nine seconds end the run.','PLAY')
 }
 function gear(){
  const color=v=>'#'+v.toString(16).padStart(6,'0');
@@ -151,18 +151,18 @@ function populate(){
  const k=next,{block,to,a}=gate(row,route,k);
  route=to;
  for(const item of block)spawn(...item);
- for(let j=-3;j<=3;j++){
-  const y=low(a)?1.04+1.8*Math.max(0,1-j*j*.16):high(a)&&Math.abs(j)<2?.57:1.13;
-  spawn('coin',route,k+j*2.48,y)
+ for(let j=-4;j<=4;j++){
+  const y=low(a)?1.04+1.8*Math.max(0,1-j*j*.093):high(a)&&Math.abs(j)<2?.57:1.13;
+  spawn(row%4===1&&j===0?'gem':'coin',route,k+j*2.08,y)
  }
- if(row%3===2)spawn(['magnet','shield','turbo','double'][Math.floor(row/3)%4],route,k+11,1.19);
- // Keep reaction time above 1.12s at full cruise. Turbo grants immunity.
- next+=Math.max(24,cruise(k)*(1.12+.43*Math.exp(-k/400)))+Math.random()*3;row++
+ const power=booster(row);
+ if(power)spawn(power,route,k+11,1.19);
+ next+=spacing(row,k);row++
  }
 }
 function milestone(){
  st.checkpoints++;
- const bonus=10+(st.hits===0?10:0)+(st.checkpoints%5===0?30:0);
+ const bonus=award(st.checkpoints,st.hits===0);
  st.reward=st.checkpoints*100+' m  ·  +'+bonus+' COINS';
  st.rewardUntil=st.time+1.55;st.bonus+=bonus;st.coins+=bonus;st.hits=0;
  gfx.burst(st.x,st.jump+1.65,-.1,15);
@@ -190,6 +190,7 @@ function hit(){
  blip(162,102,.41,.079,'sawtooth');blip(210,136,.47,.07,'triangle')
  }
 }
+const collectible=kind=>kind==='coin'||kind==='gem';
 function step(dt){
  const s=st;s.time+=dt;
  if(s.crash){s.crash=Math.min(1,s.crash+dt*1.45);s.phase+=dt*3;return}
@@ -213,11 +214,16 @@ function step(dt){
  objects.splice(i,1);continue
  }
  
- if(o.kind==='coin'||powers[o.kind]){
- let pull=(s.magnet>0||s.turbo>0)&&o.kind==='coin';
+ if(collectible(o.kind)||powers[o.kind]){
+ let pull=(s.magnet>0||s.turbo>0)&&collectible(o.kind);
  if((pull&&d<1.45&&d>-.92)||(Math.abs(d)<.93&&dx<1.14&&Math.abs(s.jump+1.06-s.slide*.52-o.y)<1.25)){
  o.done=true;
  if(powers[o.kind])activate(o.kind);
+ else if(o.kind==='gem'){
+  const value=s.double>0?30:15;
+  s.coins+=value;notice('GEM  +'+value+' COINS',.93);blip(700,1950,.29,.058);
+  gfx.burst(s.x,s.jump+1.1,-.32,13,true)
+ }
  else {s.coins+=s.double>0?2:1;blip(750+60*(s.coins%5),1350,.13,.039)}
  gfx.burst(s.x,s.jump+.95,-.3,5,!!powers[o.kind]||undefined)
  }
@@ -239,11 +245,11 @@ function draw(dt){
   const d=ahead(o,o.z-s.metres);
   if(o.done||d>108||d<(long(o.kind)?-8.42:o.kind==='crate'?-1.5:-.8))continue;
   let x=o.lane*laneWidth,y=0,angle=0;
-  if(o.kind==='coin'||powers[o.kind]){
+  if(collectible(o.kind)||powers[o.kind]){
    y=o.y+.066*Math.sin(4*s.time+o.z*.41);
    angle=.78*Math.sin(s.time*4.1+o.z*.19);
    if(powers[o.kind])angle*=.38;
-   if((s.magnet>0||s.turbo>0)&&o.kind==='coin'){let f=Tclamp((10-d)/9,0,1);x+=(s.x-x)*f;y+=(s.jump+.96-y)*f}
+   if((s.magnet>0||s.turbo>0)&&collectible(o.kind)){let f=Tclamp((10-d)/9,0,1);x+=(s.x-x)*f;y+=(s.jump+.96-y)*f}
   }
   items.push([o.id,o.kind,x,y,-d,angle])
  }

@@ -72,18 +72,105 @@ const roadTex=tex(512,512,(c,w,h)=>{
 });
 roadTex.wrapS=roadTex.wrapT=T.RepeatWrapping;roadTex.repeat.set(3,35);
 const asphalt=new T.MeshBasicMaterial({map:roadTex});
-const cityMats=['#342956','#302554','#403865','#57355f','#212448','#2c2853'].map((tone,n)=>{
- const map=tex(256,512,(c,w,h)=>{
- let g=c.createLinearGradient(0,0,w,h);g.addColorStop(0,tone);g.addColorStop(1,'#211b41');c.fillStyle=g;c.fillRect(0,0,w,h);
- for(let x=5;x<w;x+=21)for(let y=3;y<h;y+=16){
- c.fillStyle=rnd()<.19?['#ffbf79','#fb8f73','#60dcee','#eb91a5'][n%4]:rnd()<.7?'#161838':'#505076';
- c.fillRect(x,y,15,8);c.fillStyle='#0d183450';c.fillRect(x,y+7,16,2)}
- if(n%2){c.fillStyle='#00dbff';c.fillRect(0,0,3,h);c.fillRect(248,0,2,h)}
- });return new T.MeshBasicMaterial({map})
+// One optional atlas. The windows are in place even during a slow download.
+const cityMats=['#713f46','#1e4261','#936c60','#34304a'].map((tone,n)=>{
+ const map=tex(512,512,(c,w,h)=>{
+  c.fillStyle=tone;c.fillRect(0,0,w,h);
+  for(let i=0;i<3;i++)for(let j=0;j<5;j++){
+   const x=16+170*i,y=14+j*102;
+   c.fillStyle=rnd()<.29?'#ffb778':'#212035';c.fillRect(x,y,140,70);
+   c.fillStyle='#201e32';c.fillRect(x+68,y,5,70);c.fillRect(x-6,y+70,152,7)
+  }
+ });
+ return new T.MeshBasicMaterial({map})
 });
+function setAtlas(bitmap){
+ const w=bitmap.width/2,h=bitmap.height/2;
+ cityMats.forEach(({map},i)=>{
+  const c=map.image.getContext('2d');
+  c.drawImage(bitmap,(i%2)*w+2,Math.floor(i/2)*h+2,w-4,h-4,0,0,512,512);
+  map.needsUpdate=true
+ });
+ bitmap.close?.()
+}
+const trim=0x665866,metal=0x8a8086,lit=flat(0xffca87);
+function rooftop(p,x,y,z,style){
+ box(p,iron,x,y+.69,z,4,1.46,3.1);
+ box(p,trim,x,y+1.46,z,4.3,.16,3.4);
+ for(let i of [-1,1]){
+  box(p,metal,x+i*1.1,y+.52,z+3,1.65,1,1.2);
+  for(let j=0;j<3;j++)box(p,iron,x+i*1.1,y+.25+j*.21,z+3.62,1.32,.106,.04)
+ }
+ if(style%3===0){
+  const tx=x+2.6,tz=z-2;
+  for(let a of [-1,1])for(let b of [-1,1])
+   box(p,iron,tx+a*.74,y+.96,tz+b*.74,.13,2,.13);
+  cyl(p,0x653c3b,tx,y+2.89,tz,2.41,2.66,2.41);
+  for(let i=0;i<4;i++)cyl(p,iron,tx,y+1.61+i*.86,tz,2.52,.115,2.52);
+  cyl(p,trim,tx,y+4.27,tz,2.75,.18,2.75)
+ }else{
+  box(p,dark,x,y+3.4,z,.085,4.2,.085);
+  box(p,red,x,y+5.52,z,.18,.23,.18);
+  for(let i=0;i<3;i++)box(p,iron,x,y+3.7+i*.42,z,1.65,.066,.09)
+ }
+}
+function district(p,s){
+ // Setbacks keep the distant skyline visible from both outside lanes.
+ const roofs=[6,12,4,0,16,7,9,4,0,6,14,4];
+ for(let j=0;j<12;j++){
+  const t=(j+(s>0?5:0))%12,z=-j*12-6,y=roofs[t];
+  const type=[0,1,2,0,3,2,0,3,0,0,1,2][t];
+  const edge=7.8+rnd()*2.55,x=s*(edge+5.5);
+  if(y){
+   for(let h=y;h>-4;h-=14){
+    box(p,cityMats[type],x,h-7,z,11,14,11.42);
+    box(p,trim,x,h-.02,z,11.23,.22,11.64)
+   }
+   box(p,iron,x,y+.13,z,11.1,.23,11.54);
+   rooftop(p,x,y+.25,z,t);
+   for(let b of [-1,1]){
+    box(p,trim,s*edge,y*.5-2,z+b*5.58,.29,y+4,.29);
+    box(p,iron,s*(edge-.19),y*.5-2,z+b*5.42,.12,y+4,.12)
+   }
+   if(type===1){
+    for(let i=-1;i<=1;i++){
+     box(p,iron,s*(edge-.06),y*.5-2,z+i*3.78,.27,y+4,.12);
+     box(p,cyan,s*(edge-.21),y*.5-2,z+i*3.78,.04,y+4,.045)
+    }
+   }else if(type===2||type===3){
+    for(let h=y-2.48;h>-2;h-=2.8){
+     box(p,trim,s*(edge-.39),h,z,.96,.16,10.96);
+     for(let n=0;n<2;n++)box(p,iron,s*(edge-.82),h+.54+n*.42,z,.055,.065,10.92);
+     for(let i=-3;i<=3;i++)box(p,iron,s*(edge-.82),h+.51,z+i*1.8,.062,1,.06);
+     box(p,lit,s*(edge-.76),h-.09,z,.065,.038,8.9)
+    }
+   }else{
+    for(let h=y-2.55;h>0;h-=2.8)for(let b of [-1,1]){
+     box(p,metal,s*(edge-.26),h+.33,z+b*4.71,.55,.64,.87);
+     box(p,iron,s*(edge-.55),h+.33,z+b*4.71,.055,.44,.59)
+    }
+   }
+  }
+  const back=s*(24+rnd()*6),top=9+rnd()*18+(t%3===1?12:0);
+  for(let h=top;h>-3;h-=13){
+   box(p,cityMats[t%3===0?3:1],back,h-6.5,z,11.5,13,10.9);
+   box(p,iron,back,h,z,11.7,.29,11.1)
+  }
+  box(p,iron,back,top+1,z,7.5,2,7);
+  box(p,t%2?cyan:lit,back,top+2,z,7.7,.15,7.2);
+  box(p,dark,back,top+4,z,.19,5,.19);
+  box(p,red,back,top+6.6,z,.28,.3,.28)
+ }
+}
 const signs=[label("SUNSET  /  01","#231e50","#75f7ff"),label("RIFT  CENTRAL","#1d1a40","#ffb044"),label("EXPRESS  >>","#e04928","#fff")];
 const path=group(),len=144;
 box(path,asphalt,0,-.17,-len/2,12,.21,len);
+const shade=tex(256,4,c=>{
+ const g=c.createLinearGradient(0,0,256,0);
+ for(const [x,a] of [[0,.94],[.14,.18],[.5,.02],[.86,.18],[1,.94]])g.addColorStop(x,'rgba(13,9,38,'+a+')');
+ c.fillStyle=g;c.fillRect(0,0,256,4)
+});
+panel(path,new T.MeshBasicMaterial({map:shade,transparent:true,depthWrite:false}),0,.061,-len/2,12,len).rotation.x=-pi/2;
 for(let i=-1;i<=1;i++){
  let x=i*laneWidth;
  for(let j=0;j<len;j++){
@@ -108,14 +195,7 @@ for(let s of [-1,1]){
  box(path,j%4?cyan:amber,s*5.38,.59,z,.04,.09,2.37);
  box(path,0xefe1a1,s*5.08,.004,z,.08,.05,2.68);
  }
- for(let j=0;j<17;j++){
- let z=-j*9-2;
- for(let k=0;k<2;k++){
- let height=(k?16:5)+rnd()*(k?36:18),x=s*(13+rnd()*10+k*12);
- box(path,cityMats[Math.floor(rnd()*6)],x,height*.45-3,z,6+rnd()*4,height,7+rnd()*2);
- box(path,iron,x,height*.95-2.6,z,4,1.8,4);box(path,dark,x,height*.95-1,z,.13,5,.13);
- box(path,red,x,height*.95+1.55,z,.21,.23,.21);
- }}
+ district(path,s);
  for(let j=0;j<8;j++){
  let z=-j*18;
  box(path,iron,s*5.42,3.8,z,.23,7.6,.23);
@@ -123,16 +203,17 @@ for(let s of [-1,1]){
  box(path,amber,s*5.42,1.85,z+.28,.33,.13,.06);
  box(path,iron,s*4.5,6.36,z,.17,2.71,.17).rotation.z=-s*.8;
  box(path,white,s*4.4,6.82,z+.12,1.44,.13,.16);
- box(path,iron,s*3.3,7.6,z,.083,.084,18.1);
+ box(path,iron,s*3.3,7.6,z,.04,.042,18.1);
  if(j%2===0){box(path,dark,s*5.13,3.55,z,.55,1.43,.51);
  for(let b=0;b<3;b++)oval(path,b===j%3?(b===0?cyan:red):iron,s*5.13,3.12+b*.43,z+.26,.32,.32,.14)}
  }}
 for(let j=0;j<8;j++){
  let z=-j*18;
+ if(j%2===0&&j!==4)continue;
  box(path,iron,0,7,z,11,.21,.2);box(path,iron,0,7.62,z,11,.12,.14);
  for(let i=0;i<18;i++)box(path,iron,i*.6-5.1,7.32,z,.09,.92,.09).rotation.z=i%2?.78:-.78;
- if(j%3===1){box(path,dark,0,6.48,z,5.5,1.26,.42);panel(path,signs[(j-1)/3],0,6.48,z+.216,5.28,1.05);box(path,cyan,0,5.85,z,5.4,.055,.48)}
- if(j===4||j===5){box(path,0x22213c,0,8,z-8.9,17,.48,18);
+ if(j===7||j===5){box(path,dark,0,6.48,z,5.5,1.26,.42);panel(path,signs[j===7?1:2],0,6.48,z+.216,5.28,1.05);box(path,cyan,0,5.85,z,5.4,.055,.48)}
+ if(j===4){box(path,0x22213c,0,8,z-8.9,17,.48,18);
  for(let n=0;n<6;n++){box(path,iron,0,7.69,z-n*3,13,.28,.3);for(let s of [-1,1])box(path,cyan,s*3.4,7.5,z-n*3,2,.08,.22)}}
 }
 const track=batch(path),track2=track.clone();scene.add(track,track2);
@@ -242,7 +323,45 @@ function lasers(){
  panel(g,hazard,0,2.61,.23,2.66,.49);
  const obj=batch(g);glow(obj,0,1.75,.13,3.9,1.98,0xff1740,.7);return obj
 }
-const models={train:train(),express:train(true),slide:hurdle(true),jump:hurdle(false),pipes:pipes(),laser:lasers(),crate:cargo()};
+// Low work-zone barricade and full-width hanging shutter. Opposing
+// chevrons keep both readable regardless of the player's colour settings.
+function works(overhead){
+ const g=group(),y=overhead?1.86:.69;
+ for(const s of [-1,1]){
+  box(g,iron,s*1.21,y*.5,0,.17,y,.25);
+  box(g,dark,s*1.21,.19,0,.46,.3,.52);
+  box(g,orange,s*1.21,y,0,.19,overhead?1.65:.81,.24);
+  cyl(g,amber,s*1.21,y+(overhead?.92:.51),0,.15,.2,.15)
+ }
+ if(overhead){
+  box(g,iron,0,2.13,0,2.65,1.55,.24);
+  for(let n=0;n<5;n++)box(g,dark,0,2.39+.11*n,.146,2.48,.055,.06);
+  box(g,red,0,1.36,0,2.68,.09,.31)
+ }else{
+  box(g,orange,0,.46,0,2.58,.5,.42);
+  for(let n=-3;n<=3;n++)box(g,white,n*.35,.42,.23,.13,.27,.05).rotation.z=.41
+ }
+ box(g,dark,0,y,.14,2.73,.82,.19);
+ box(g,overhead?red:amber,0,y,.245,2.61,.69,.046);
+ for(let x of [-.83,0,.83])for(const s of [-1,1])
+  box(g,overhead?white:dark,x+s*.14,y,.29,.46,.14,.048).rotation.z=s*(overhead?.73:-.73);
+ return batch(g)
+}
+function jewel(){
+ const g=group(),geometry=new T.OctahedronGeometry(.58);
+ const colors=[];
+ for(let i=0;i<8;i++){
+  const c=new T.Color([0xf2bdff,0x922bff,0xff73e4,0x7532ff][i%4]);
+  for(let j=0;j<3;j++)colors.push(c.r,c.g,c.b)
+ }
+ geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+ mesh(g,geometry,new T.MeshBasicMaterial({vertexColors:true}),0,0,0,.88,1.15,.88).rotation.y=.63;
+ g.add(new T.LineSegments(new T.EdgesGeometry(geometry),new T.LineBasicMaterial({color:0xffdeff})));
+ g.children[1].scale.copy(g.children[0].scale);g.children[1].rotation.y=.63;
+ glow(g,0,0,-.1,2.4,2.4,0xe65aff,.88);
+ return g
+}
+const models={works:works(false),shutter:works(true),train:train(),express:train(true),slide:hurdle(true),jump:hurdle(false),pipes:pipes(),laser:lasers(),crate:cargo()};
 for(let [k,g] of Object.entries(models)){
  const long=k==='train'||k==='express';
  shadow(g,0,.218,long?-3:0,5,long?14:k==='crate'?5:2.8)
@@ -297,6 +416,7 @@ function pickup(kind,tone){
  return g
 }
 for(const [k,p] of Object.entries(powers))models[k]=pickup(k,p.color);
+models.gem=jewel();
 let pools={};for(let k in models)pools[k]=[];
 function borrow(kind){let o=pools[kind].pop();if(!o){o=models[kind].clone();o.traverse(child=>child.layers.set(1));scene.add(o)}o.visible=true;return o}
 function free(kind,obj){obj.visible=false;pools[kind].push(obj)}
@@ -409,6 +529,7 @@ function render(st,dt){
  const fov=(wide<1?76:61)+rush*3+boost*5;
  if(Math.abs(camera.fov-fov)>.05){camera.fov=fov;camera.updateProjectionMatrix()}
  haze.material.opacity=dusk*.67;scene.fog.color.copy(peach).lerp(blueHour,dusk);
+ for(const mat of cityMats)mat.color.setRGB(1-.56*dusk,.94-.42*dusk,.95+.18*dusk);
  sun.intensity=2.3-dusk*.98;ambient.intensity=1.45-dusk*.4;
  track.position.z=12+metres%len;track2.position.z=track.position.z-len;
  body.position.set(x,jump+.034,0);body.rotation.z=lean*.17;body.rotation.y=lean*.16;
@@ -430,14 +551,14 @@ function render(st,dt){
  let back=Math.max(1.6,8.9-4.3*pressure-3*crash);
  hunter.position.set(x,0,back);
  scene.background.copy(scene.fog.color);
- let dist=wide<1?Math.max(6.25,2.72/wide+.78):5.84;
- camera.position.set(x*.78,(wide<1?5.12:4.84)+jump*.22+.017*Math.cos(2*p),dist+boost*.64);
- camera.rotation.set(-(wide<1?.303:.318)+slide*.026,0,lean*.034);
+ let dist=wide<1?Math.max(6.25,2.72/wide+.78):6.04;
+ camera.position.set(x*.78,(wide<1?4.94:4.48)+jump*.22+.017*Math.cos(2*p),dist+boost*.64);
+ camera.rotation.set(-(wide<1?.229:.222)+slide*.026,0,lean*.034);
  renderer.setScissorTest(false);renderer.setViewport(0,0,W,H);renderer.clear();hunter.visible=false;renderer.render(scene,camera);hunter.visible=true;
  // Reverse camera sits between runner and locomotive. No second copy of the runner.
  rear.position.set(x,1.97,.46);rear.rotation.set(0,pi,0);
  renderer.setScissorTest(true);renderer.setScissor((W-mw)/2,H-mt-mh,mw,mh);renderer.setViewport((W-mw)/2,H-mt-mh,mw,mh);
  renderer.clear();body.visible=false;renderer.render(scene,rear);body.visible=true;renderer.setScissorTest(false)
 }
-return {borrow,free,burst,render,resize,placeCoins,reduce(){if(!sharp&&quality>.62){quality*=.90;resize()}}}
+return {setAtlas,borrow,free,burst,render,resize,placeCoins,reduce(){if(!sharp&&quality>.62){quality*=.90;resize()}}}
 }
