@@ -1,2 +1,67 @@
-# railrift
-Railrift — a 3D endless runner built with Three.js and WebGL 2. Dodge trains, collect boosters and unlock gear on desktop or mobile. Play at https://railrift.vercel.app
+# Railrift — Sunset Express
+
+**[Play in your browser](https://railrift.vercel.app/)** · Three.js · WebGL 2 · JavaScript
+
+Race along three elevated tracks above a city at sunset. Follow the coin trail, watch the express in the rear-view mirror and see how far you can get before it catches you.
+
+<p align="center"><a href="https://railrift.vercel.app/"><img src="cover.webp" width="480" alt="Railrift cover art with the runner and the express at sunset"></a></p>
+
+## Controls
+
+| Action | Keyboard | Touch |
+| --- | --- | --- |
+| Start | Space or Play | Play |
+| Switch tracks | ← / → or A / D | Swipe sideways |
+| Jump | ↑, W or Space | Swipe up or tap the track |
+| Slide | ↓ or S | Swipe down |
+| Pause or resume | P or Escape | Pause or Resume |
+
+Jump over pipes and low barriers, slide under lasers and signs, and switch tracks to avoid crates and trains. An unprotected collision brings the express closer for nine seconds. A second hit during that window ends the run.
+
+## Rewards
+
+- Earn 10 coins every 100 m, another 10 for a clean section and 30 extra at each 500 m milestone.
+- Double coins doubles track pickups for nine seconds. Magnet attracts coins for eight seconds. Shield absorbs one hit. Turbo smashes through obstacles for five seconds.
+- Open **Gear** to spend coins on Glacier (100), Voltage (300) or Gold rush (650). Switch from Auto to Sharp for a higher rendering resolution.
+- Best distance, wallet, outfits and preferences are saved in the current browser for this site. Clearing site data clears progress.
+
+## Run locally
+
+Use Node.js 22 or 24, npm, a POSIX shell and a browser with WebGL 2. The example uses Python 3 as a local static server.
+
+```sh
+git clone https://github.com/pratiktech28/railrift.git
+cd railrift
+npm ci
+npm run build
+python3 -m http.server 8080 --bind 127.0.0.1 --directory dist
+```
+
+Open [localhost:8080](http://localhost:8080/). Rebuild after changing the source. You can also open the built `dist/index.html` with the other assets beside it.
+
+## Verify changes
+
+After building, run the Chromium checks for touch, keyboard, collision handling, rewards and saved gear.
+
+```sh
+npx playwright install chromium
+npm test
+```
+
+For an existing Chromium install, set `CHROME_BIN` to its executable. The tests inject controls into an in-memory build so you can advance the game clock deterministically.
+
+## Code map
+
+| File | Responsibility |
+| --- | --- |
+| `main.js` | Input, fixed-step simulation, collisions, rewards and menus |
+| `upgrades.js` | Speed curve, lane patterns, power-ups and outfits |
+| `world.js` | Track, character, trains, effects and rear-view camera |
+| `graphics.js` | Worker rendering, frame queue and main-thread fallback |
+| `index.html`, `style.css` | Responsive menus and HUD |
+| `build.sh`, `pack.cjs` | Bundle JavaScript, inline styles and copy static assets |
+| `qa.cjs`, `features.cjs` | Browser regression checks |
+
+## Deployment
+
+Use `npm run build` as the build command and `dist` as the static output directory. No API keys or backend are required. The build includes third-party engine and font notices in `dist/licenses.txt`.
