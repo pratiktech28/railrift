@@ -1,7 +1,7 @@
 const {chromium}=require('playwright'),fs=require('fs'),es=require('esbuild'),assert=require('assert');
 (async()=>{
 const body=es.buildSync({stdin:{contents:fs.readFileSync('main.js','utf8').trimEnd().slice(0,-1)+
-  ';window.state=()=>st;window.advance=t=>{for(let a=0;a<t*120;a++)step(1/120);draw(0);if(st.crash>=1&&mode==="play")finish()};window.obs=()=>objects.map(({kind,z,lane})=>({kind,z,lane}));}',resolveDir:process.cwd()},bundle:true,write:false,minify:true}).outputFiles[0].text;
+  ';window.approach=z=>{for(let n=0;st.metres<z-4.5&&n<600;n++)step(1/120)};window.state=()=>st;window.advance=t=>{for(let a=0;a<t*120;a++)step(1/120);draw(0);if(st.crash>=1&&mode==="play")finish()};window.obs=()=>objects.map(({kind,z,lane})=>({kind,z,lane}));}',resolveDir:process.cwd()},bundle:true,write:false,minify:true}).outputFiles[0].text;
 const b=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined,args:['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader']});
 try{
 const page=await b.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
@@ -17,7 +17,7 @@ await press('go');await mode('play');await advance(2.45);
 await swipe(0,-80);await advance(.34);assert((await state()).jump>1.7);await advance(.65);assert.equal((await state()).pressure,0);
 await swipe(91,0);await advance(.25);assert.equal((await state()).x,3.25);
 let gate=await page.evaluate(()=>obs().find(o=>o.kind==='slide'));
-await advance((gate.z-(await state()).metres)/13.4-.27);await swipe(0,95);await advance(.35);
+await page.evaluate(z=>approach(z),gate.z);await swipe(0,95);await advance(.35);
 assert((await state()).slide>.9);assert.equal((await state()).pressure,0);
 await advance(.86);assert((await state()).magnet>0);console.log('PASS swipe jump, switch, slide, magnet',await state());
 await press('stop');await mode('pause');await press('again');await mode('play');

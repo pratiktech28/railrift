@@ -3,7 +3,7 @@ import {world,mirrorRect} from './world.js';
 function createRenderer(canvas,size){
  const scene=world(canvas,size),active=new Map();
  return ({state,dt,items,effects,size,reduce})=>{
-  if(size)scene.resize(size);
+  if(size)scene.resize(size,state.sharp);
   if(reduce)scene.reduce();
   scene.placeCoins(items);
   const visible=new Set();
@@ -32,8 +32,16 @@ export function graphics(mount,mirror,onReady,onError){
  let worker,paint,canvas,ready=false,waiting=false,pendingSize,reduce=false,queued=null,effects=[],watchdog,stamp=0,slow=0;
  function size(){
   const w=innerWidth,h=innerHeight,[mw,mh,mt]=mirrorRect(w,h);
+  document.body.style.setProperty('--scoreY',(mt+mh)+'px');
   mirror.style.cssText='width:'+mw+'px;height:'+mh+'px;top:'+mt+'px';
   return {w,h,dpr:devicePixelRatio}
+ }
+ // Compile materials at a small resolution while the menu is visible.
+ function warmSize(){
+  pendingSize=size();
+  const {w,h,dpr}=pendingSize;
+  const scale=Math.min(1,360/Math.max(w,h));
+  return {w:Math.round(w*scale),h:Math.round(h*scale),dpr}
  }
  function makeCanvas(){
   canvas=document.createElement('canvas');mount.replaceChildren(canvas)
@@ -46,7 +54,7 @@ export function graphics(mount,mirror,onReady,onError){
  function fallback(){
   clearTimeout(watchdog);worker?.terminate();worker=null;
   makeCanvas();
-  try{paint=createRenderer(canvas,size());paint(first);complete()}catch(e){onError(e)}
+  try{paint=createRenderer(canvas,warmSize());paint(first);complete()}catch(e){onError(e)}
  }
  function send(frame){
   frame.size=pendingSize;pendingSize=null;
@@ -70,7 +78,7 @@ export function graphics(mount,mirror,onReady,onError){
    worker=new Worker(url);URL.revokeObjectURL(url);
    worker.onmessage=reply;worker.onerror=e=>{e.preventDefault();if(!ready)fallback();else onError(e.message)};
    const output=canvas.transferControlToOffscreen();
-   worker.postMessage({...first,canvas:output,size:size()},[output]);
+   worker.postMessage({...first,canvas:output,size:warmSize()},[output]);
    watchdog=setTimeout(fallback,18000);
   }catch{setTimeout(fallback,0)}
  }else setTimeout(fallback,0);

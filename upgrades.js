@@ -10,7 +10,7 @@ export const powers={
  shield:{name:'Shield',short:'GUARD',time:1,color:'#7affb2'},
  turbo:{name:'Turbo',short:'RUSH',time:5,color:'#ff66be'}
 };
-export const cruise=d=>12.7+16.3*(1-Math.exp(-d/685));
+export const cruise=d=>12.7+16.3*(1-Math.exp(-d/495));
 export function ahead(o,d){
  // The express meets the player at the gate even as their speed changes.
  return o.kind==='express'?d+Math.min(10,d*.42):d

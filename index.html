@@ -49,14 +49,17 @@
 <use href="#spark" x="20" y="1"/><use href="#spark" x="369" y="154"/>
 </g></svg>
 <button id="go" class="cta"><svg><use href="#play"/></svg>PLAY</button>
-<div class="enter">OR PRESS <b>SPACE</b></div>
+<div id="skies" role="group" aria-label="Track lighting">
+<button id="day" aria-pressed="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="currentColor"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>Sunset</button>
+<button id="night" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M21 14A10 10 0 1 1 10 2a10 10 0 0 0 11 12Z" fill="currentColor"/></svg>Neon</button>
+</div>
 </div>
 <button id="gear" class="badge"><svg><use href="#shirt"/></svg>GEAR</button>
 <div id="hints"><span><i>←</i><i>→</i> Move</span><span><i>↑</i> Jump</span><span><i>↓</i> Slide</span></div>
 </section>
 <div id="mirror"><span id="gap"></span></div>
 <header>
-<div class="row"><div class="badge" id="best"><svg><use href="#cup"/></svg><div><small>BEST</small><strong id="record">0 m</strong></div></div>
+<div class="row"><div class="badge" id="best"><svg><use href="#cup"/></svg><div><small>BEST</small><strong id="record">0 m</strong></div><div id="highBlock"><small>TOP PTS</small><strong id="high">0</strong></div></div>
 <div id="distance" class="badge"><strong id="meters">0 m</strong></div>
 <div class="badge" id="wallet"><div class="coin"><svg><use href="#bolt"/></svg></div><strong id="money">0</strong></div></div>
 <div class="row">
@@ -66,7 +69,7 @@
 <button class="circle" id="stop" aria-label="Pause"><svg><use href="#pause"/></svg></button>
 </div>
 </header>
-<section id="runHud"><div id="goalRow"><span id="pace"></span><div id="trackBar"><div id="trackFill"></div></div><svg><use href="#cup"/></svg><span id="goal"></span></div>
+<section id="runHud"><div id="pointHud"><strong id="score">0</strong> PTS</div><div id="goalRow"><span id="pace"></span><div id="trackBar"><div id="trackFill"></div></div><svg><use href="#cup"/></svg><span id="goal"></span></div>
 <div id="powers"></div><div id="reward" role="status"></div></section>
 <div id="notice" role="status"></div><div id="flash"></div>
 <section id="overlay" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="heading">

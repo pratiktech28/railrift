@@ -5,8 +5,10 @@ export const laneWidth=3.25;
 export function mirrorRect(W,H){const mw=Math.floor(Math.min(W*.397,Math.max(138,H*.31),310));return [mw,Math.round(mw*.367),Math.max(12,Math.round(H*.038))]}
 const TAU=Math.PI*2,pi=Math.PI;
 export function world(canvas,screen){
-const renderer=new T.WebGLRenderer({canvas,antialias:screen.dpr<1.5,powerPreference:"high-performance",alpha:false});
+const renderer=new T.WebGLRenderer({canvas,antialias:screen.dpr<1.5&&(navigator.hardwareConcurrency||4)>4,powerPreference:"high-performance",alpha:false});
 renderer.autoClear=false;
+const gl=renderer.getContext(),info=gl.getExtension('WEBGL_debug_renderer_info');
+const software=info&&/SwiftShader|llvmpipe|software/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.07,165),rear=new T.PerspectiveCamera(36,1,.1,24);
 camera.layers.enable(1);scene.background=new T.Color(0xffa172);
 scene.fog=new T.FogExp2(0xf79c91,.017);
@@ -59,14 +61,14 @@ const skyTex=tex(2048,1024,(c,w,h)=>{
  for(let k=0;k<20;k++){c.fillStyle=rnd()<.7?'#ffffff20':'#ffbd7b80';c.fillRect(x+3,y+7*k,a*.56,2)}x+=a+3}
 });
 const sky=panel(scene,new T.MeshBasicMaterial({map:skyTex,fog:false,depthWrite:false}),0,37,-112,355,178);sky.renderOrder=-9;
-const blueHour=new T.Color(0x61569a),peach=new T.Color(0xf79c91);
+const blueHour=new T.Color(0x515090),peach=new T.Color(0xf79c91);
 const haze=panel(scene,new T.MeshBasicMaterial({color:0x29216a,transparent:true,opacity:0,depthWrite:false,fog:false}),0,37,-111.8,355,178);
 haze.renderOrder=-8;
 
 const cyan=flat(0x65ffff),white=flat(0xfffddf),amber=flat(0xffb415),red=flat(0xff4234),dark=0x171630,iron=0x353453,teal=0x008996,orange=0xff4b12;
 const roadTex=tex(512,512,(c,w,h)=>{
  c.fillStyle='#584762';c.fillRect(0,0,w,h);
- for(let j=0;j<26000;j++){c.fillStyle=['#94728a','#312d51','#6c5a71','#4a3a54'][j%4];c.fillRect(rnd()*w,rnd()*h,2+rnd()*8,2+rnd()*6)}
+ for(let j=0;j<14000;j++){c.fillStyle=['#94728a','#312d51','#6c5a71','#4a3a54'][j%4];c.fillRect(rnd()*w,rnd()*h,2+rnd()*8,2+rnd()*6)}
 });
 roadTex.wrapS=roadTex.wrapT=T.RepeatWrapping;roadTex.repeat.set(3,35);
 const asphalt=new T.MeshBasicMaterial({map:roadTex});
@@ -141,6 +143,14 @@ for(let i=0;i<110;i++){let x=(rnd()<.5?-1:1)*(4.86+rnd()*1.7),y=rnd()*4.8,z=-rnd
 trailGeo.setAttribute('position',new T.Float32BufferAttribute(trails,3));
 const streaks=new T.LineSegments(trailGeo,new T.LineBasicMaterial({color:0xffe891,transparent:true,opacity:.48}));
 scene.add(streaks);
+// The small mirror only needs the chase train, lighting, deck and rails.
+rear.layers.set(2);
+for(const light of [ambient,sun,rim])light.layers.enable(2);
+for(const chunk of [track,track2]){
+ for(const part of chunk.children){
+  if([asphalt,material(iron),material(0xbab2b3),material(0x30233a),cyan].includes(part.material))part.layers.enable(2)
+ }
+}
 const express=label("RIFT   •   28","#090a1d","#ffa936",71);
 function train(chaser=false){
  const g=group(),blue=0x1b2444,r=chaser?0xea2a0c:0x007795;
@@ -172,7 +182,7 @@ function train(chaser=false){
  for(let s of [-1,1]) {glow(obj,s*1.02,1.43,.79,2.2,1.6,0xfffacc,.95);glow(obj,s*1.02,1.43,.8,3.4,.39,0xffbb77,.7)}
  return obj
 }
-const hunter=train(true);hunter.rotation.y=pi;scene.add(hunter);
+const hunter=train(true);hunter.rotation.y=pi;scene.add(hunter);hunter.traverse(m=>m.layers.set(2));
 const hazard=label("▼    ▼    ▼","#d82b35","#fffdd2",88);
 function hurdle(high){
  const g=group(),y=high?1.8:.68;
@@ -338,6 +348,10 @@ for(let s of [-1,1]){
  box(foot,orange,0,-.226,-.073,.2,.012,.286);
  limbs.push({s,arm,elbow,thigh,knee,foot})
 }
+// Combine the rigid head parts in head-local coordinates.
+const headParts=group();
+headParts.add(...head.children.slice());
+head.add(batch(headParts));
 const bubble=group(body,0,1.22,0);
 const shieldMat=new T.MeshBasicMaterial({color:0x5affe4,transparent:true,depthWrite:false,opacity:.10,blending:T.AdditiveBlending});
 mesh(bubble,new T.SphereGeometry(1,24,18),shieldMat,0,0,0,1.04,1.39,1);
@@ -355,12 +369,14 @@ for(const s of [-1,1]){
 let blob=shadow(scene,0,.22,0,2.45,2.3);
 let particles=Array.from({length:50},()=>{let m=box(scene,white,0,0,0,.055,.11,.055);m.visible=false;return m}),pc=0;
 function burst(x,y,z,n,color=amber){
- for(let i=0;i<n;i++){let m=particles[pc++%particles.length];m.visible=true;m.material=color===true?cyan:color;m.position.set(x,y,z);m.vel=new T.Vector3((rnd()-.5)*4,rnd()*4-1,rnd()*3);m.life=.16+rnd()*.29}
+ for(let i=0;i<n;i++){let m=particles[pc++%particles.length];m.visible=true;m.material=color===true?cyan:color;m.position.set(x,y,z);m.vel??=new T.Vector3();m.vel.set((rnd()-.5)*4,rnd()*4-1,rnd()*3);m.life=.16+rnd()*.29}
 }
+let lastSky;
 let W,H,mw,mh,mt,wide,ratio,quality=1,sharp=false;
-function resize(view=screen){
+function resize(view=screen,detail=sharp){
+ sharp=!!detail;
  screen=view;
- W=screen.w;H=screen.h;wide=W/H;const cap=sharp?3600000:2200000;
+ W=screen.w;H=screen.h;wide=W/H;const cap=sharp?3600000:software?440000*quality:2200000*quality;
  const desired=sharp?Math.max(1.42,Math.min(2.6,screen.dpr)):Math.max(1.08,Math.min(2.1,screen.dpr));
  ratio=Math.min(Math.sqrt(cap/(W*H)),desired*(sharp?1:quality));
  renderer.setPixelRatio(ratio);renderer.setSize(W,H,false);
@@ -378,7 +394,20 @@ function render(st,dt){
  jets.visible=!!st.turbo;jets.scale.y=1+.03*Math.sin(time*55);
  if(jets.visible)burst(x,.63+jump,.65,1,true);
  streaks.position.z=metres*1.9%18;streaks.material.opacity=.13+boost*.5+pressure*.5+Math.min(.24,metres*.00024);
- const dusk=(1-Math.cos(metres*.0055))*.5;
+ const cycle=(1-Math.cos(metres*.0055))*.5;
+ const dusk=st.neon?1-.22*cycle:cycle;
+ if(lastSky!==!!st.neon){
+ lastSky=!!st.neon;
+ cyan.color.setHex(st.neon?0x36efff:0x65ffff);
+ amber.color.setHex(st.neon?0xff69c9:0xffb415);
+ sky.material.color.setHex(st.neon?0x8480ff:0xffffff);
+ rim.color.setHex(st.neon?0x17e5ff:0xff7e3b);
+ rim.intensity=st.neon?3.6:2.6;
+ asphalt.color.setHex(st.neon?0x968ddf:0xffffff);
+ }
+ const rush=Math.min(1,metres/1100);
+ const fov=(wide<1?76:61)+rush*3+boost*5;
+ if(Math.abs(camera.fov-fov)>.05){camera.fov=fov;camera.updateProjectionMatrix()}
  haze.material.opacity=dusk*.67;scene.fog.color.copy(peach).lerp(blueHour,dusk);
  sun.intensity=2.3-dusk*.98;ambient.intensity=1.45-dusk*.4;
  track.position.z=12+metres%len;track2.position.z=track.position.z-len;
@@ -400,6 +429,7 @@ function render(st,dt){
  for(let m of particles)if(m.visible){m.life-=dt;m.position.addScaledVector(m.vel,dt);m.vel.y-=dt*5;m.rotation.x+=dt*13;m.rotation.z+=dt*7;if(m.life<0)m.visible=false}
  let back=Math.max(1.6,8.9-4.3*pressure-3*crash);
  hunter.position.set(x,0,back);
+ scene.background.copy(scene.fog.color);
  let dist=wide<1?Math.max(6.25,2.72/wide+.78):5.84;
  camera.position.set(x*.78,(wide<1?5.12:4.84)+jump*.22+.017*Math.cos(2*p),dist+boost*.64);
  camera.rotation.set(-(wide<1?.303:.318)+slide*.026,0,lean*.034);
@@ -409,5 +439,5 @@ function render(st,dt){
  renderer.setScissorTest(true);renderer.setScissor((W-mw)/2,H-mt-mh,mw,mh);renderer.setViewport((W-mw)/2,H-mt-mh,mw,mh);
  renderer.clear();body.visible=false;renderer.render(scene,rear);body.visible=true;renderer.setScissorTest(false)
 }
-return {borrow,free,burst,render,resize,placeCoins,reduce(){if(!sharp&&quality>.78){quality*=.90;resize()}}}
+return {borrow,free,burst,render,resize,placeCoins,reduce(){if(!sharp&&quality>.62){quality*=.90;resize()}}}
 }

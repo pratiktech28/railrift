@@ -14,6 +14,8 @@ const mode=async m=>assert.equal(await page.getAttribute('body','data-state'),m)
 const swipe=async(x,y)=>page.evaluate(([x,y])=>{for(let t of ['pointerdown','pointermove','pointerup'])document.body.dispatchEvent(new PointerEvent(t,{bubbles:true,pointerId:5,pointerType:'touch',isPrimary:true,clientX:t==='pointerdown'?170:170+x,clientY:t==='pointerdown'?415:415+y}))},[x,y]);
 const shot=async name=>{await page.waitForTimeout(440);await page.screenshot({path:'/tmp/'+name+'.jpg',quality:88})};
 await shot('homeplus');
+await press('night');
+assert.equal(await page.getAttribute('body','data-sky'),'neon');
 await press('gear');await mode('gear');await shot('geartest');
 await page.evaluate(()=>{document.querySelector('[data-index="1"]').click()});
 await page.evaluate(()=>document.querySelector('[data-index="1"]').click());await press('resolution');await press('back');await mode('menu');
@@ -22,6 +24,9 @@ await press('go');await mode('play');
 assert.equal((await state()).wear,1);assert.equal((await state()).sharp,true);
 await advance(.23);await shot('runplus');await advance(.96);
 assert((await state()).double>0);
+const current=await state();
+assert.equal(current.neon,true);
+assert.equal(await page.textContent('#score'),String(Math.floor(current.metres)+10*current.coins));
 await page.evaluate(()=>{window.use('shield');window.use('turbo')});await advance(.45);
 await shot('turbo');
 await advance(2);assert((await state()).pressure===0);
@@ -33,7 +38,13 @@ await page.evaluate(()=>{window.layout()});await shot('newmodels');
 await page.evaluate(()=>{window.setDistance(1060)});await advance(.045);
 assert((await state()).speed>25);await shot('late');
 console.log('PASS purchase + sharp, double, turbo, shield, speed');
-await press('stop');await press('menu');await page.reload();await page.waitForSelector('body[data-ready=true]');await press('gear');assert.equal(await page.getAttribute('[data-index="1"]','aria-pressed'),'true');assert.equal(await page.textContent('#resolution strong'),'Sharp');console.log('PASS purchase persisted');
+await press('stop');await press('menu');
+const high=await page.textContent('#high');
+assert.notEqual(high,'0');
+await page.reload();
+assert.equal(await page.textContent('#high'),high);
+assert.equal(await page.getAttribute('#night','aria-pressed'),'true');
+await page.waitForSelector('body[data-ready=true]');await press('gear');assert.equal(await page.getAttribute('[data-index="1"]','aria-pressed'),'true');assert.equal(await page.textContent('#resolution strong'),'Sharp');console.log('PASS purchase persisted');
 assert.equal(errors.length,0,errors.join());
 } finally{await b.close()}
 })()

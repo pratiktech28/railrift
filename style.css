@@ -149,3 +149,36 @@ body:is([data-state=play],[data-state=pause],[data-state=end]) #stage{visibility
  #reward{bottom:20%}
 }
 @media(max-aspect-ratio:1/1){.brand{bottom:max(9vh,env(safe-area-inset-bottom))}}
+
+/* The selected lighting previews the track before starting. */
+#cover{transition:transform .42s ease-out,filter .35s}
+[data-sky=neon] #cover{filter:saturate(1.2) brightness(.94);background-image:linear-gradient(125deg,#0a1551ce,#4915934f 47%,#019fc833 77%,#6705849c),url(cover.webp)}
+[data-sky=neon] #embers b{background:#eeffff;box-shadow:0 0 8px 2px #05e1ff}
+[data-sky=neon] #splash{background:radial-gradient(ellipse,#1d387c,#080b2b)}
+#skies{display:flex;align-items:center;gap:4px;border-radius:50px;padding:4px;margin:clamp(16px,3.3vh,38px) 0 0 3%;background:#0c0a27eb;border:1px solid #b5b1e673;box-shadow:0 5px 12px #07082566}
+#skies button{border-radius:40px;height:clamp(32px,4.8vh,46px);font:clamp(16px,2.45vh,23px) Speed;gap:.4em;padding:0 1em;text-transform:uppercase;letter-spacing:.04em;background:transparent;color:#d8d8ff}
+#skies svg{width:.91em;height:.91em}
+#day[aria-pressed=true]{background:linear-gradient(#ffdf65,#ffa625);color:#1a1439}
+#night[aria-pressed=true]{background:linear-gradient(#67f9fc,#5cb8ff);color:#111338}
+body:not([data-state=menu]) #gear{display:none}
+#highBlock{padding-left:.6em;border-left:1px solid #ffffff4a;color:var(--aqua)}
+#pointHud{position:absolute;top:var(--scoreY,16vh);left:50%;transform:translateX(-50%);border-radius:0 0 13px 13px;background:linear-gradient(#0a062af2,#171336d1);font:14px Speed;letter-spacing:.07em;color:var(--aqua);padding:3px 17px 5px;box-shadow:0 3px 8px #09062844;white-space:nowrap}
+#pointHud strong{font:clamp(18px,2.9vh,30px) Speed;color:white;letter-spacing:.045em;margin-right:4px}
+#notice{top:max(19%,calc(var(--scoreY,14vh) + 42px))}
+.totalPoints{color:var(--aqua);font:30px Speed;margin:10px 0 -10px}
+@media(max-aspect-ratio:1/1){
+ #skies button{height:35px;padding:0 .88em;font-size:16px}
+ #skies{margin-top:22px}
+ .brand{width:min(70vw,40vh);bottom:max(9vh,env(safe-area-inset-bottom))}
+ [data-state=menu] .row:first-child{flex-direction:column;align-items:flex-start;gap:6px}
+ [data-state=menu] .row:first-child .badge{height:36px}
+ #pointHud{padding:3px 10px}
+}
+@media(max-height:540px){
+ #skies{margin-top:15px;padding:2px}
+ #skies button{height:26px;font-size:13px}
+ #pointHud{padding:1px 10px}
+ #notice{top:calc(var(--scoreY) + 26px)}
+ .brand{width:min(42vw,62vh)}
+}
+@media(prefers-reduced-motion:reduce){#cover{transition:none}}

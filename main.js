@@ -1,6 +1,8 @@
 import {outfits,powers,cruise,ahead,long,low,high,gate} from './upgrades.js';
 import {laneWidth} from './world.js';
 import {graphics,runWorker} from './graphics.js';
+import {points} from './scoring.js';
+import {soundtrack} from './soundtrack.js';
 if(typeof document==='undefined')runWorker();else launch();
 function launch(){
 
@@ -15,7 +17,33 @@ try{
  sharp=stored.sharp===true;
 }catch{}
 const saved=()=>{try{localStorage.setItem('rr.gear',JSON.stringify({owned,wear,sharp}));localStorage.setItem('rr.best',best);localStorage.setItem('rr.coins',wallet);localStorage.setItem('rr.sound',muted?'off':'on')}catch{}};
-function setMode(value){if(value!=='play')cancelAnimationFrame(raf);document.body.dataset.state=mode=value;$('overlay').hidden=mode==='menu'||mode==='play';document.activeElement?.blur()}
+function setMode(value){
+ if(value!=='play'){music(false);cancelAnimationFrame(raf)}
+ if(value==='menu')$('high').textContent=display.format(highScore);
+ document.body.dataset.state=mode=value;$('overlay').hidden=mode==='menu'||mode==='play';document.activeElement?.blur()}
+const music=soundtrack();
+let neon=false,highScore=0;
+try{
+ neon=localStorage.getItem('rr.sky')==='neon';
+ const value=Number(localStorage.getItem('rr.high'));
+ if(Number.isSafeInteger(value)&&value>0)highScore=value
+}catch{}
+const display=new Intl.NumberFormat('en-IN');
+function sky(){
+ document.body.dataset.sky=neon?'neon':'sunset';
+ $('day').setAttribute('aria-pressed',String(!neon));
+ $('night').setAttribute('aria-pressed',String(neon));
+}
+sky();
+for(const id of ['day','night'])$(id).onclick=()=>{
+ neon=id==='night';sky();unlock();blip(neon?490:660,neon?910:390,.16);
+ try{localStorage.setItem('rr.sky',neon?'neon':'sunset')}catch{}
+};
+if(matchMedia('(hover:hover) and (prefers-reduced-motion:no-preference)').matches){
+ addEventListener('pointermove',e=>{
+  if(mode==='menu')$('cover').style.transform='translate3d('+((.5-e.clientX/innerWidth)*18)+'px,'+((.5-e.clientY/innerHeight)*14)+'px,0) scale(1.025)'
+ })
+}
 function icon(name){return '<svg aria-hidden="true"><use href="#'+name+'"/></svg>'}
 function audioLabel(){$('audio').innerHTML=icon(muted?'mute':'sound');$('audio').ariaLabel=muted?'Enable sound':'Mute sound'}
 audioLabel();
@@ -27,7 +55,7 @@ function blip(from,to,duration,level=.045,type='sine',delay=0){
  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(level,t+.009);g.gain.exponentialRampToValueAtTime(.0001,t+duration);
  o.connect(g);g.connect(sound.destination);o.start(t);o.stop(t+duration+.01)
 }
-$('audio').onclick=()=>{muted=!muted;unlock();audioLabel();saved();blip(710,950,.18)};
+$('audio').onclick=()=>{muted=!muted;unlock();music(!muted&&mode==='play');audioLabel();saved();blip(710,950,.18)};
 if(!document.fullscreenEnabled)$('expand').hidden=true;
 $('expand').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{}};
 document.addEventListener("fullscreenchange",()=>$('expand').innerHTML=icon(document.fullscreenElement?'small':'full'));
@@ -46,7 +74,7 @@ function modal(kind,title,tag,html,button){
 }
 function help(){
  modal('help','How to play','PRATIK  /  RUNNER 28',
- 'Stay ahead of the express. Follow the coins and dodge the trains.'+
+ 'Follow the coins. Earn 1 point per metre and 10 per coin, including bonuses.'+
  '<div class="guide"><span><i>←</i><i>→</i> Switch lanes</span><span>Swipe sideways</span><span><i>↑</i> Jump</span><span>Swipe up</span><span><i>↓</i> Slide</span><span>Swipe down</span></div>'+
  'Jump barriers and pipes. Slide under red signs and lasers. Dodge crates and moving trains.<br><br><b>2×</b> doubles coins. <b>Magnet</b> pulls them in. <b>Shield</b> absorbs a hit. <b>Turbo</b> smashes through obstacles. Two unshielded hits within nine seconds end the run.','PLAY')
 }
@@ -70,8 +98,11 @@ function gear(){
  $('resolution').onclick=()=>{sharp=!sharp;saved();gear()}
 }
 $('gear').onclick=gear;
-function stats(){return '<div class="stats"><div><small>DISTANCE</small>'+Math.floor(st.metres)+' m</div><div><small>COINS</small>'+st.coins+'</div><div><small>BEST</small>'+Math.max(best,Math.floor(st.metres))+' m</div></div><div class="earnings">'+st.checkpoints+' checkpoints · '+st.bonus+' bonus coins included</div>'}
-function saveRun(){wallet+=st.coins-scored;scored=st.coins;best=Math.max(best,Math.floor(st.metres));saved()}
+function stats(){return '<div class="stats"><div><small>DISTANCE</small>'+Math.floor(st.metres)+' m</div><div><small>COINS</small>'+st.coins+'</div><div><small>BEST</small>'+Math.max(best,Math.floor(st.metres))+' m</div></div><div class="totalPoints">'+display.format(points(st.metres,st.coins))+' PTS</div><div class="earnings">'+st.checkpoints+' checkpoints · '+st.bonus+' bonus coins included</div>'}
+function saveRun(){
+ highScore=Math.max(highScore,points(st.metres,st.coins));
+ try{localStorage.setItem('rr.high',highScore)}catch{}
+ wallet+=st.coins-scored;scored=st.coins;best=Math.max(best,Math.floor(st.metres));saved()}
 function pause(){if(mode!=='play'||st.crash)return;saveRun();modal('pause','Paused','SUNSET EXPRESS',stats(),'RESUME')}
 function finish(){
  saveRun();endTime=performance.now();modal('end','Train caught up',st.metres>=st.prev+1?'NEW PERSONAL BEST':'RUN COMPLETE',stats(),'RETRY')
@@ -79,7 +110,7 @@ function finish(){
 $('back').onclick=home;$('how').onclick=help;$('go').onclick=start;$('stop').onclick=pause;
 $('menu').onclick=home;$('again').onclick=proceed;
 function proceed(){
- if(mode==='pause'){setMode('play');last=performance.now();unlock();raf=requestAnimationFrame(loop)}
+ if(mode==='pause'){setMode('play');music(!muted);last=performance.now();unlock();raf=requestAnimationFrame(loop)}
  else if(mode==='error')location.reload();
  else if(mode!=='end'||performance.now()-endTime>260)start()
 }
@@ -96,6 +127,7 @@ function start(){
  if(mode==='play')return;
  unlock();
  if(failed){showError();return}
+ if(!requested)music(!muted,true);
  if(!ready){
   requested=true;
   document.body.classList.add('preparing');
@@ -105,7 +137,7 @@ function start(){
  requested=false;document.body.classList.remove('preparing');
  blip(220,710,.25,.08,'triangle');
  objects=[];scored=0;
- st={wear,sharp,double:0,shield:0,turbo:0,boost:0,checkpoints:0,bonus:0,hits:0,rewardUntil:0,metres:0,lane:0,x:0,lean:0,phase:0,jump:0,vy:0,slide:0,duck:0,speed:12.7,time:0,pressure:0,inv:0,magnet:0,coins:0,crash:0,prev:best,msg:'',until:0,buffer:0};
+ st={wear,sharp,neon,double:0,shield:0,turbo:0,boost:0,checkpoints:0,bonus:0,hits:0,rewardUntil:0,metres:0,lane:0,x:0,lean:0,phase:0,jump:0,vy:0,slide:0,duck:0,speed:12.7,time:0,pressure:0,inv:0,magnet:0,coins:0,crash:0,prev:best,msg:'',until:0,buffer:0};
  next=37;row=0;route=0;elapsed=0;frames=0;frameCost=0;
  for(let p=7;p<31;p+=3)spawn(p===13?'double':'coin',0,p);
  populate();setMode('play');notice('RUN, PRATIK!',1.25);
@@ -196,6 +228,10 @@ function step(dt){
  }
 }
 function Tclamp(x,min,max){return Math.max(min,Math.min(max,x))}
+function write(id,text){
+ const node=$(id);
+ if(node.textContent!==text)node.textContent=text
+}
 function draw(dt){
  const s=st;
  const items=[];
@@ -212,16 +248,22 @@ function draw(dt){
   items.push([o.id,o.kind,x,y,-d,angle])
  }
  gfx.render(s,dt,items);
- $('meters').textContent=Math.floor(s.metres)+' m';$('money').textContent=s.coins;
+ write('meters',Math.floor(s.metres)+' m');write('money',String(s.coins));
+ const score=points(s.metres,s.coins);
+ if(score!==s.lastScore){write('score',display.format(score));s.lastScore=score}
  $('gap').style.width=(1-s.pressure)*100+'%';$('gap').style.background=s.pressure?'#ff4c12':'#35ffff';
- $('notice').textContent=s.until>s.time?s.msg:s.metres>21&&s.metres<34&&s.lane===0&&!s.jump?(matchMedia('(pointer:coarse)').matches?'SWIPE UP  ↑':'JUMP  ↑'):'';
- $('pace').textContent=(s.speed/12.7).toFixed(2)+'×';
+ write('notice',s.until>s.time?s.msg:s.metres>21&&s.metres<34&&s.lane===0&&!s.jump?(matchMedia('(pointer:coarse)').matches?'SWIPE UP  ↑':'JUMP  ↑'):'');
+ write('pace',(s.speed/12.7).toFixed(2)+'×');
  $('trackFill').style.transform='scaleX('+((s.metres%100)/100)+')';
- $('goal').textContent=(s.checkpoints+1)*100+' m';
- $('reward').textContent=s.time<s.rewardUntil?s.reward:'';
+ write('goal',(s.checkpoints+1)*100+' m');
+ write('reward',s.time<s.rewardUntil?s.reward:'');
  for(const key of Object.keys(powers)){
   const el=$(key+'Timer');el.hidden=!s[key];
-  if(s[key]){el.style.setProperty('--left',s[key]/powers[key].time);el.lastChild.textContent=key==='shield'?'1 hit':Math.ceil(s[key])+'s'}
+  if(s[key]){
+   const label=key==='shield'?'1 hit':Math.ceil(s[key])+'s';
+   if(el.lastChild.textContent!==label)el.lastChild.textContent=label;
+   el.style.setProperty('--left',s[key]/powers[key].time)
+  }
  }
  $('flash').style.opacity=s.crash?.6:Math.max(0,s.inv-.79)*1.7
 }
@@ -257,14 +299,16 @@ function swipe(e){
  act(Math.abs(x)>Math.abs(y)?x>0?'right':'left':y<0?'up':'down');pointer=null
 }
 addEventListener('pointermove',swipe);addEventListener('pointerup',e=>{swipe(e);if(pointer&&e.isPrimary)act('up');pointer=null});addEventListener('pointercancel',()=>pointer=null);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&requested&&ready)start()});
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){music(false);pause()}
+});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&requested&&ready){music(!muted);start()}});
 $('powers').innerHTML=Object.entries(powers).map(([id,p])=>'<div hidden class="effect" id="'+id+'Timer" style="--tone:'+p.color+'"><span>'+p.short+'</span><b></b></div>').join('');
 gfx=graphics($('stage'),$('mirror'),()=>{
  ready=true;document.body.dataset.ready='true';
  if(requested)start()
 },graphicsError);
 if(window.earlyPlay)start();
-addEventListener('pagehide',()=>{if(mode==='play')saveRun()})
+addEventListener('pagehide',()=>{music(false);if(mode==='play')saveRun()})
 
 }
