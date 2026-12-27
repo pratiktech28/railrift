@@ -1,3 +1,4 @@
+import {readCounter} from './progress.js';
 import {outfits,powers,cruise,ahead,long,low,high,gate} from './upgrades.js';
 import {laneWidth} from './world.js';
 import {graphics,runWorker} from './graphics.js';
@@ -6,7 +7,9 @@ function launch(){
 
 const $=id=>document.getElementById(id);
 let raf=0,mode='menu',gfx,st,objects=[],sound,muted=false,best=0,wallet=0,scored=0,endTime=0;
-try{best=Number(localStorage.getItem('rr.best'))||0;wallet=Number(localStorage.getItem('rr.coins'))||0;muted=localStorage.getItem('rr.sound')==='off'}catch{}
+best=readCounter('rr.best');
+wallet=readCounter('rr.coins');
+try{muted=localStorage.getItem('rr.sound')==='off'}catch{}
 let owned=[0],wear=0,sharp=false;
 try{
  const stored=JSON.parse(localStorage.getItem('rr.gear')||'{}');
