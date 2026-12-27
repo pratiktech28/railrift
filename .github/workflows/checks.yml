@@ -1,0 +1,34 @@
+name: Railrift checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: railrift-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Run logic tests when present
+        run: |
+          if [ -d test ]; then node --test; fi
+      - run: npx playwright install --with-deps chromium
+      - name: Run keyboard, touch and progression checks
+        run: npm test
