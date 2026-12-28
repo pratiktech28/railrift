@@ -1,13 +1,13 @@
 import {world,mirrorRect} from './world.js';
 // Rendering owns all meshes. The game sends only the latest visible frame.
 function createRenderer(canvas,size){
- const scene=world(canvas,size),active=new Map();
+ const scene=world(canvas,size),active=new Map(),visible=new Set();
  return ({state,dt,items,effects,size,reduce,atlas})=>{
   if(atlas){scene.setAtlas(atlas);return}
   if(size)scene.resize(size,state.sharp);
   if(reduce)scene.reduce();
   scene.placeCoins(items);
-  const visible=new Set();
+  visible.clear();
   for(let [id,kind,x,y,z,angle] of items){
    if(kind==='coin')continue;
    visible.add(id);
@@ -95,7 +95,9 @@ export function graphics(mount,mirror,onReady,onError){
   reduce:()=>{reduce=true},
   burst:(...args)=>effects.push(args),
   render(state,dt,items){
-   let frame={state:{...state},dt,items};
+   const {x,slide,jump,phase,lean,metres,time,pressure,crash,boost,wear,sharp,neon,shield,turbo,policeX,policePhase,policeGap}=state;
+   if(queued)dt=Math.min(.1,dt+queued.dt);
+   let frame={state:{x,slide,jump,phase,lean,metres,time,pressure,crash,boost,wear,sharp,neon,shield,turbo,policeX,policePhase,policeGap},dt,items};
    if(waiting)queued=frame;else send(frame)
   }
  }

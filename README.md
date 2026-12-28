@@ -2,7 +2,7 @@
 
 **[Play in your browser](https://railrift.vercel.app/)** · Three.js · WebGL 2 · JavaScript
 
-Race along three elevated tracks above a city at sunset. Follow the coin trail, watch the express in the rear-view mirror and see how far you can get before it catches you.
+Race along three elevated tracks above a city at sunset. Follow the coin trail and outrun the rail patrol. The rear-view mirror shows the chasing officer, the express and the gap in metres.
 
 <p align="center"><a href="https://railrift.vercel.app/"><img src="cover.webp" width="480" alt="Railrift cover art with the runner and the express at sunset"></a></p>
 
@@ -16,7 +16,7 @@ Race along three elevated tracks above a city at sunset. Follow the coin trail, 
 | Slide | ↓ or S | Swipe down |
 | Pause or resume | P or Escape | Pause or Resume |
 
-Jump over pipes and low roadwork barriers, slide under shutters, lasers and signs, and switch tracks to avoid crates and trains. An unprotected collision brings the express closer for nine seconds. A second hit during that window ends the run.
+Jump over pipes and low roadwork barriers, slide under shutters, lasers and signs, and switch tracks to avoid crates and trains. The officer starts just behind you. Clean running opens the gap faster as speed builds. A hit brings the officer close and turns the mirror red for nine seconds. Another unprotected hit during that window ends the run. A shield absorbs one hit. Turbo clears the danger timer and opens the gap faster.
 
 ## Score and soundtrack
 
@@ -34,7 +34,7 @@ Choose **Sunset** for shifting golden-hour light or **Neon** for a cool night ru
 
 ## City rendering
 
-Four original facade textures share one WebP atlas. The renderer starts with locally drawn windows, then replaces them with the detailed brick, glass, balcony and hotel textures after decoding. Roof equipment, balconies, rails and signals use instanced geometry across two repeating sections.
+Four original facade textures share one WebP atlas. The renderer starts with locally drawn windows, then replaces them with the detailed brick, glass, balcony and hotel textures after decoding. Roof equipment, balconies, rails and signals use instanced geometry across two repeating sections. Body parts and particles share draws by geometry and shading. The main camera and mirror share one transform update, and the mirror uses a simplified deck.
 
 ## Run locally
 
@@ -70,6 +70,7 @@ For an existing Chromium install, set `CHROME_BIN` to its executable. The tests 
 | `main.js` | Input, fixed-step simulation, collisions, rewards and menus |
 | `scoring.js`, `soundtrack.js` | Score calculation and background playback |
 | `upgrades.js` | Speed curve, lane patterns, power-ups and outfits |
+| `chase.js` | Police pursuit, recovery window and lane tracking |
 | `world.js` | Track, character, trains, effects and rear-view camera |
 | `graphics.js` | Worker rendering, frame queue and main-thread fallback |
 | `index.html`, `style.css` | Responsive menus and HUD |

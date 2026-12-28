@@ -1,3 +1,4 @@
+import {startGap} from './chase.js';
 import {outfits,powers} from './upgrades.js';
 import * as T from "three";
 import {RoundedBoxGeometry} from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -15,8 +16,8 @@ scene.fog=new T.FogExp2(0xf79c91,.017);
 const ambient=new T.HemisphereLight(0xffeeff,0xd6b4fe,1.45),sun=new T.DirectionalLight(0xffe0ac,2.3),rim=new T.DirectionalLight(0xff7e3b,2.6);
 sun.position.set(-8,10,4);rim.position.set(4,4,-7);scene.add(ambient,sun,rim);
 function group(parent,x=0,y=0,z=0){const g=new T.Group();parent?.add(g);g.position.set(x,y,z);return g}
-const mats=new Map(),cube=new T.BoxGeometry(),sphere=new T.SphereGeometry(.5,18,13);
-const rb=new RoundedBoxGeometry(1,1,1,2,.17),tube=new T.CylinderGeometry(.5,.5,1,16);
+const mats=new Map(),cube=new T.BoxGeometry(),sphere=new T.SphereGeometry(.5,14,10);
+const rb=new RoundedBoxGeometry(1,1,1,1,.17),tube=new T.CylinderGeometry(.5,.5,1,12);
 function material(c){if(c?.isMaterial)return c;if(!mats.has(c))mats.set(c,new T.MeshLambertMaterial({color:c}));return mats.get(c)}
 const flat=c=>new T.MeshBasicMaterial({color:c});
 function mesh(p,geo,c,x,y,z,w,h,d){const m=new T.Mesh(geo,material(c));p.add(m);m.position.set(x,y,z);m.scale.set(w,h,d);return m}
@@ -38,16 +39,60 @@ function glow(p,x,y,z,w,h,color=0xffb648,opacity=.55){
 function shadow(p,x,y,z,w,d){
  let m=panel(p,new T.MeshBasicMaterial({map:halo,color:0x090320,transparent:true,opacity:1,depthWrite:false}),x,y,z,w,d);m.rotation.x=-pi/2;return m
 }
-// Batch scenery by material and geometry, preserving local transforms.
+// Group untextured parts by geometry and shading. Store individual colours
+// in the instance buffer instead of submitting a separate draw per colour.
+const solid=new T.MeshLambertMaterial(),unlit=flat(0xffffff);
+function surface(m){
+ if(m.map||m.transparent)return m;
+ return m.isMeshLambertMaterial?solid:unlit
+}
+function buckets(root,animated=false){
+ const sets=new Map();
+ root.traverse(a=>{
+  if(!a.isMesh||a.isInstancedMesh||animated&&(a.material.map||a.material.transparent))return;
+  const key=a.geometry.id+'-'+surface(a.material).id;
+  if(!sets.has(key))sets.set(key,[]);
+  sets.get(key).push(a)
+ });
+ return sets.values()
+}
+function instances(parts){
+ const first=parts[0],mat=surface(first.material);
+ const mesh=new T.InstancedMesh(first.geometry,mat,parts.length);
+ parts.forEach((part,i)=>{
+  mesh.setMatrixAt(i,part.matrixWorld);
+  if(mat===solid||mat===unlit)mesh.setColorAt(i,part.material.color)
+ });
+ return mesh
+}
 function batch(root){
- const b=new Map();root.updateMatrixWorld(true);
- root.traverse(a=>{if(!a.isMesh)return;let k=a.geometry.id+'-'+a.material.id;
- if(!b.has(k))b.set(k,[]);b.get(k).push(a)});
+ root.updateMatrixWorld(true);
  const result=group();
- for(let items of b.values()){
-  let i=new T.InstancedMesh(items[0].geometry,items[0].material,items.length);
-  items.forEach((a,j)=>i.setMatrixAt(j,a.matrixWorld));result.add(i);
- }return result
+ for(const parts of buckets(root))result.add(instances(parts));
+ return result
+}
+// Keep articulation in a lightweight joint hierarchy. Only the matrices
+// of the instanced body parts change on a normal animation frame.
+function animateRig(root,both=false){
+ const groups=[];
+ for(const parts of buckets(root,true)){
+  const mesh=instances(parts);
+  parts.forEach(part=>part.visible=false);
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  mesh.frustumCulled=false;
+  if(both)mesh.layers.enable(2);
+  scene.add(mesh);groups.push({parts,mesh})
+ }
+ return recolor=>{
+  for(const {mesh,parts} of groups){
+   for(let i=0;i<parts.length;i++){
+    mesh.setMatrixAt(i,parts[i].matrixWorld);
+    if(recolor)mesh.setColorAt(i,parts[i].material.color)
+   }
+   mesh.instanceMatrix.needsUpdate=true;
+   if(recolor)mesh.instanceColor.needsUpdate=true
+  }
+ }
 }
 const skyTex=tex(2048,1024,(c,w,h)=>{
  const g=c.createLinearGradient(0,0,0,h*.78);
@@ -227,11 +272,16 @@ scene.add(streaks);
 // The small mirror only needs the chase train, lighting, deck and rails.
 rear.layers.set(2);
 for(const light of [ambient,sun,rim])light.layers.enable(2);
-for(const chunk of [track,track2]){
- for(const part of chunk.children){
-  if([asphalt,material(iron),material(0xbab2b3),material(0x30233a),cyan].includes(part.material))part.layers.enable(2)
- }
+// A short flat deck keeps distant buildings, signals and overhead wires
+// out of the mirror pass. Draw all mirror rails in one batch.
+const deck=group();
+box(deck,0x44304e,0,-.13,11,12,.22,30);
+for(const side of [-1,1]){
+ for(const x of [-laneWidth,0,laneWidth])box(deck,0xbab2b3,x+side*.95,.127,11,.17,.158,30);
+ box(deck,cyan,side*5.42,.61,11,.07,.11,30)
 }
+const reflection=batch(deck);
+reflection.traverse(m=>m.layers.set(2));scene.add(reflection);
 const express=label("RIFT   •   28","#090a1d","#ffa936",71);
 function train(chaser=false){
  const g=group(),blue=0x1b2444,r=chaser?0xea2a0c:0x007795;
@@ -472,6 +522,77 @@ for(let s of [-1,1]){
 const headParts=group();
 headParts.add(...head.children.slice());
 head.add(batch(headParts));
+// Rail patrol. The cap, reflective yoke and back patch read from behind,
+// while the mirrored view shows the visor, badge and radio.
+const officer=group(scene),belt=group(officer,0,1,0),vest=group(belt),patrolCap=group(vest,0,.84,0);
+const uniform=0x153987,navy=0x101b42,trimBlue=0x407ce2,leather=0x0a1023,gold=flat(0xffcf56),face=0xbf6a3b;
+const badge=label('POLICE','#101733','#ffffff',94);
+soft(belt,navy,0,.01,0,.64,.31,.48);
+soft(vest,uniform,0,.43,0,.77,.79,.49);
+soft(vest,navy,0,.37,0,.72,.55,.55);
+soft(vest,leather,0,.09,0,.77,.13,.57);
+box(vest,gold,0,.1,-.296,.14,.09,.03);
+box(vest,trimBlue,0,.2,.286,.64,.037,.025);
+panel(vest,badge,0,.456,.29,.705,.188);
+box(vest,white,0,.62,.278,.69,.046,.041);
+cyl(vest,face,0,.805,0,.26,.26,.26);
+soft(vest,leather,-.23,.56,-.3,.15,.22,.076);
+box(vest,leather,-.27,.725,-.31,.026,.2,.04);
+box(vest,cyan,-.23,.58,-.344,.101,.036,.02);
+box(vest,gold,.21,.566,-.295,.128,.128,.033).rotation.z=pi/4;
+soft(patrolCap,face,0,.197,0,.5,.51,.48);
+oval(patrolCap,leather,0,.26,.085,.554,.476,.445);
+soft(patrolCap,leather,0,.245,-.238,.49,.133,.073);
+soft(patrolCap,face,0,.149,-.247,.096,.091,.09);
+box(patrolCap,leather,0,.089,-.245,.19,.048,.046);
+cyl(patrolCap,navy,0,.41,0,.609,.18,.613);
+cyl(patrolCap,gold,0,.383,0,.626,.038,.626);
+oval(patrolCap,uniform,0,.503,-.023,.735,.243,.729);
+oval(patrolCap,leather,0,.35,-.237,.637,.065,.496).rotation.x=-.13;
+box(patrolCap,gold,0,.469,-.342,.139,.139,.045).rotation.z=.785;
+const policeLimbs=[];
+for(const side of [-1,1]){
+ oval(patrolCap,face,side*.249,.179,.005,.091,.148,.114);
+ box(patrolCap,trimBlue,side*.116,.27,-.278,.124,.019,.009).rotation.z=.13;
+ soft(vest,leather,side*.374,.095,.079,.157,.235,.28);
+ soft(vest,trimBlue,side*.305,.798,0,.191,.07,.39);
+ const arm=group(vest,side*.449,.659,0),elbow=group(arm,0,-.43,0);
+ soft(arm,uniform,0,-.166,0,.28,.501,.344);
+ box(arm,gold,side*.142,-.165,.008,.015,.132,.14).rotation.x=.72;
+ cyl(arm,white,0,-.297,0,.327,.047,.342);
+ oval(elbow,face,0,-.15,0,.218,.465,.229);
+ soft(elbow,leather,0,-.395,-.032,.236,.245,.25);
+ const thigh=group(belt,side*.184,0,0),knee=group(thigh,0,-.47,0),boot=group(knee,0,-.4,0);
+ soft(thigh,navy,0,-.21,0,.31,.58,.37);
+ box(thigh,trimBlue,side*.155,-.232,0,.022,.398,.062);
+ oval(knee,uniform,0,-.134,0,.29,.573,.313);
+ soft(knee,leather,0,-.327,0,.249,.27,.311);
+ soft(boot,leather,0,-.078,-.093,.281,.264,.51);
+ box(boot,trimBlue,0,-.166,-.083,.281,.055,.511);
+ policeLimbs.push({side,arm,elbow,thigh,knee,boot})
+}
+const copShadow=shadow(scene,0,.222,0,2.45,2.4);
+const syncOfficer=animateRig(officer,true),syncRunner=animateRig(pivot);
+let previousWear=-1;
+function runOfficer(st,gap){
+ const phase=st.policePhase??1.6,reach=st.crash,px=st.policeX??-.92;
+ officer.position.set(px,.045,gap);
+ copShadow.position.set(px,.222,gap);
+ officer.rotation.y=Math.max(-.42,Math.min(.42,(px+.92-st.x)*.24));
+ belt.position.y=1.065+.062*Math.cos(phase*2);
+ vest.rotation.set(-.23-st.pressure*.1,.18*Math.sin(phase),.04*Math.cos(phase));
+ patrolCap.rotation.x=.19+.05*Math.cos(phase*2);
+ for(const {side,arm,elbow,thigh,knee,boot} of policeLimbs){
+  const t=phase+(side<0?pi:0),w=Math.sin(t);
+  thigh.rotation.x=.28+.87*w;
+  knee.rotation.x=-.27-.95*Math.max(0,Math.cos(t))-.33*(1-w);
+  boot.rotation.x=-.17-.42*Math.max(0,Math.cos(t));
+  arm.rotation.x=(-.19-.92*w)*(1-reach)+1.7*reach;
+  arm.rotation.z=side*.13;
+  elbow.rotation.x=(1.29-.23*w)*(1-reach)
+ }
+}
+
 const bubble=group(body,0,1.22,0);
 const shieldMat=new T.MeshBasicMaterial({color:0x5affe4,transparent:true,depthWrite:false,opacity:.10,blending:T.AdditiveBlending});
 mesh(bubble,new T.SphereGeometry(1,24,18),shieldMat,0,0,0,1.04,1.39,1);
@@ -487,9 +608,43 @@ for(const s of [-1,1]){
  glow(j,0,-.25,.26,1.01,1.81,0xff159b,.89);
 }
 let blob=shadow(scene,0,.22,0,2.45,2.3);
-let particles=Array.from({length:50},()=>{let m=box(scene,white,0,0,0,.055,.11,.055);m.visible=false;return m}),pc=0;
+// Use a single draw even when a turbo strike lights up all 50 sparks.
+const sparks=new T.InstancedMesh(cube,unlit,50);
+sparks.instanceMatrix.setUsage(T.DynamicDrawUsage);
+sparks.frustumCulled=false;
+sparks.count=0;
+scene.add(sparks);
+const particles=Array.from({length:50},()=>{
+ const m=new T.Object3D();
+ m.scale.set(.055,.11,.055);
+ m.vel=new T.Vector3();m.life=0;
+ return m
+});
+let pc=0;
 function burst(x,y,z,n,color=amber){
- for(let i=0;i<n;i++){let m=particles[pc++%particles.length];m.visible=true;m.material=color===true?cyan:color;m.position.set(x,y,z);m.vel??=new T.Vector3();m.vel.set((rnd()-.5)*4,rnd()*4-1,rnd()*3);m.life=.16+rnd()*.29}
+ for(let i=0;i<n;i++){
+  const m=particles[pc++%particles.length];
+  m.tint=color===true?cyan:color;
+  m.position.set(x,y,z);
+  m.vel.set((rnd()-.5)*4,rnd()*4-1,rnd()*3);
+  m.life=.16+rnd()*.29
+ }
+}
+function updateSparks(dt){
+ let count=0;
+ for(const m of particles){
+  if(m.life<=0)continue;
+  m.life-=dt;
+  m.position.addScaledVector(m.vel,dt);m.vel.y-=dt*5;
+  m.rotation.x+=dt*13;m.rotation.z+=dt*7;
+  m.updateMatrix();
+  sparks.setMatrixAt(count,m.matrix);sparks.setColorAt(count++,m.tint.color)
+ }
+ sparks.count=count;sparks.visible=count>0;
+ if(count){
+  sparks.instanceMatrix.needsUpdate=true;
+  sparks.instanceColor.needsUpdate=true
+ }
 }
 let lastSky;
 let W,H,mw,mh,mt,wide,ratio,quality=1,sharp=false;
@@ -506,6 +661,8 @@ function resize(view=screen,detail=sharp){
  rear.aspect=mw/mh;rear.updateProjectionMatrix()
 }
 resize();
+// Both views use the same transforms. Update once before the two draws.
+scene.matrixWorldAutoUpdate=false;
 function render(st,dt){
  const {x,slide,jump,phase,lean,metres,time,pressure,crash,boost=0}=st;
  if(sharp!==!!st.sharp){sharp=!!st.sharp;resize()}
@@ -547,18 +704,24 @@ function render(st,dt){
  arm.rotation.z=s*(.13+bend*1.12+slide*.63);
  elbow.rotation.x=1.28-bend*.76-slide*.99+.15*wave
  }
- for(let m of particles)if(m.visible){m.life-=dt;m.position.addScaledVector(m.vel,dt);m.vel.y-=dt*5;m.rotation.x+=dt*13;m.rotation.z+=dt*7;if(m.life<0)m.visible=false}
- let back=Math.max(1.6,8.9-4.3*pressure-3*crash);
- hunter.position.set(x,0,back);
+ updateSparks(dt);
+ const gap=st.policeGap??startGap;
+ runOfficer(st,gap);
+
+ hunter.position.set(x+1.01,0,Math.max(gap+3.4,10-3*pressure));
+ const close=1-T.MathUtils.smoothstep(gap,2.4,5.7);
  scene.background.copy(scene.fog.color);
  let dist=wide<1?Math.max(6.25,2.72/wide+.78):6.04;
- camera.position.set(x*.78,(wide<1?4.94:4.48)+jump*.22+.017*Math.cos(2*p),dist+boost*.64);
- camera.rotation.set(-(wide<1?.229:.222)+slide*.026,0,lean*.034);
- renderer.setScissorTest(false);renderer.setViewport(0,0,W,H);renderer.clear();hunter.visible=false;renderer.render(scene,camera);hunter.visible=true;
- // Reverse camera sits between runner and locomotive. No second copy of the runner.
- rear.position.set(x,1.97,.46);rear.rotation.set(0,pi,0);
+ camera.position.set(x*.78,(wide<1?4.94:4.48)+jump*.22+.017*Math.cos(2*p)-.29*close,dist+boost*.64+close*1.75);
+ camera.rotation.set(-(wide<1?.229:.222)+slide*.026-.018*close,0,lean*.034);
+ scene.updateMatrixWorld();
+ syncOfficer(false);
+ syncRunner(st.wear!==previousWear);previousWear=st.wear;
+ renderer.setScissorTest(false);renderer.setViewport(0,0,W,H);renderer.clear();renderer.render(scene,camera);
+ // Mirror sees the officer and express on layer 2.
+ rear.position.set(x,1.28,-3.54-crash*.88);rear.rotation.set(0,pi,0);
  renderer.setScissorTest(true);renderer.setScissor((W-mw)/2,H-mt-mh,mw,mh);renderer.setViewport((W-mw)/2,H-mt-mh,mw,mh);
- renderer.clear();body.visible=false;renderer.render(scene,rear);body.visible=true;renderer.setScissorTest(false)
+ renderer.clear();renderer.render(scene,rear);renderer.setScissorTest(false)
 }
 return {setAtlas,borrow,free,burst,render,resize,placeCoins,reduce(){if(!sharp&&quality>.62){quality*=.90;resize()}}}
 }

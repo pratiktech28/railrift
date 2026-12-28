@@ -1,3 +1,4 @@
+import {pursue,startGap,maxGap} from './chase.js';
 import {outfits,powers,cruise,ahead,long,low,high,gate,spacing,award,booster} from './upgrades.js';
 import {laneWidth} from './world.js';
 import {graphics,runWorker} from './graphics.js';
@@ -85,7 +86,7 @@ function help(){
  modal('help','How to play','PRATIK  /  RUNNER 28',
  'Follow the coins. Earn 1 point per metre and 10 per coin, including bonuses.'+
  '<div class="guide"><span><i>←</i><i>→</i> Switch lanes</span><span>Swipe sideways</span><span><i>↑</i> Jump</span><span>Swipe up</span><span><i>↓</i> Slide</span><span>Swipe down</span></div>'+
- 'Purple gems pay 15 coins. Jump low barriers and pipes. Slide under shutters, red signs and lasers. Dodge crates and moving trains.<br><br><b>2×</b> doubles coins. <b>Magnet</b> pulls them in. <b>Shield</b> absorbs a hit. <b>Turbo</b> smashes through obstacles. Two unshielded hits within nine seconds end the run.','PLAY')
+ 'Purple gems pay 15 coins. Jump low barriers and pipes. Slide under shutters, red signs and lasers. Dodge crates and moving trains.<br><br><b>2×</b> doubles coins. <b>Magnet</b> pulls them in. <b>Shield</b> absorbs a hit. <b>Turbo</b> smashes through obstacles. A hit brings the officer close. Hit again within nine seconds and you’re caught.','PLAY')
 }
 function gear(){
  const color=v=>'#'+v.toString(16).padStart(6,'0');
@@ -114,7 +115,7 @@ function saveRun(){
  wallet+=st.coins-scored;scored=st.coins;best=Math.max(best,Math.floor(st.metres));saved()}
 function pause(){if(mode!=='play'||st.crash)return;saveRun();modal('pause','Paused','SUNSET EXPRESS',stats(),'RESUME')}
 function finish(){
- saveRun();endTime=performance.now();modal('end','Train caught up',st.metres>=st.prev+1?'NEW PERSONAL BEST':'RUN COMPLETE',stats(),'RETRY')
+ saveRun();endTime=performance.now();modal('end','Caught by police',st.metres>=st.prev+1?'NEW PERSONAL BEST':'RUN COMPLETE',stats(),'RETRY')
 }
 $('back').onclick=home;$('how').onclick=help;$('go').onclick=start;$('stop').onclick=pause;
 $('menu').onclick=home;$('again').onclick=proceed;
@@ -146,7 +147,7 @@ function start(){
  requested=false;document.body.classList.remove('preparing');
  blip(220,710,.25,.08,'triangle');
  objects=[];scored=0;
- st={wear,sharp,neon,double:0,shield:0,turbo:0,boost:0,checkpoints:0,bonus:0,hits:0,rewardUntil:0,metres:0,lane:0,x:0,lean:0,phase:0,jump:0,vy:0,slide:0,duck:0,speed:12.7,time:0,pressure:0,inv:0,magnet:0,coins:0,crash:0,prev:best,msg:'',until:0,buffer:0};
+ st={policeGap:startGap,policeX:-.92,policePhase:1.6,wear,sharp,neon,double:0,shield:0,turbo:0,boost:0,checkpoints:0,bonus:0,hits:0,rewardUntil:0,metres:0,lane:0,x:0,lean:0,phase:0,jump:0,vy:0,slide:0,duck:0,speed:12.7,time:0,pressure:0,inv:0,magnet:0,coins:0,crash:0,prev:best,msg:'',until:0,buffer:0};
  next=37;row=0;route=0;elapsed=0;frames=0;frameCost=0;
  for(let p=7;p<31;p+=3)spawn(p===13?'double':'coin',0,p);
  populate();setMode('play');notice('RUN, PRATIK!',1.25);
@@ -195,15 +196,15 @@ function hit(){
  st.crash=.001;st.pressure=1;notice('CAUGHT!',1);
  blip(212,44,.6,.18,'sawtooth');blip(76,36,.76,.15,'triangle')
  }else{
- st.pressure=1;notice('TRAIN CLOSING IN!',1.45);
+ st.pressure=1;notice('POLICE CLOSING IN!',1.45);
  blip(162,102,.41,.079,'sawtooth');blip(210,136,.47,.07,'triangle')
  }
 }
 const collectible=kind=>kind==='coin'||kind==='gem';
 function step(dt){
  const s=st;s.time+=dt;
- if(s.crash){s.crash=Math.min(1,s.crash+dt*1.45);s.phase+=dt*3;return}
- s.inv=Math.max(0,s.inv-dt);s.pressure=Math.max(0,s.pressure-dt/9);s.magnet=Math.max(0,s.magnet-dt);
+ if(s.crash){s.crash=Math.min(1,s.crash+dt*1.45);s.phase+=dt*3;pursue(s,dt);return}
+ s.inv=Math.max(0,s.inv-dt);s.magnet=Math.max(0,s.magnet-dt);
  s.double=Math.max(0,s.double-dt);
  if(s.turbo>0&&s.turbo<=dt)s.inv=.74;
  s.turbo=Math.max(0,s.turbo-dt);
@@ -211,6 +212,7 @@ function step(dt){
  s.speed=cruise(s.metres)*(1+.32*s.boost);s.metres+=s.speed*dt;s.phase+=dt*(11+s.speed*.24);
  if(s.metres>=(s.checkpoints+1)*100)milestone();
  s.x+=Tclamp(s.lane*laneWidth-s.x,-dt*17,dt*17);
+ pursue(s,dt);
  s.lean+=(Tclamp((s.lane*laneWidth-s.x)*-.66,-1,1)-s.lean)*Math.min(1,dt*14);
  s.buffer=Math.max(0,s.buffer-dt);
  if(s.buffer&&s.jump===0){s.vy=9.86;s.duck=0;s.buffer=0;blip(190,630,.23,.05,'triangle')}
@@ -266,7 +268,14 @@ function draw(dt){
  write('meters',Math.floor(s.metres)+' m');write('money',String(s.coins));
  const score=points(s.metres,s.coins);
  if(score!==s.lastScore){write('score',display.format(score));s.lastScore=score}
- $('gap').style.width=(1-s.pressure)*100+'%';$('gap').style.background=s.pressure?'#ff4c12':'#35ffff';
+ const danger=s.pressure>0;
+ if(s.danger!==danger){$('mirror').classList.toggle('alert',danger);s.danger=danger}
+ const gap=Math.round(s.policeGap*10);
+ if(gap!==s.displayGap){
+  s.displayGap=gap;
+  $('gap').style.transform='scaleX('+Math.min(1,gap/(10*maxGap))+')';
+  write('pursuit',(gap/10).toFixed(1)+' m')
+ }
  write('notice',s.until>s.time?s.msg:s.metres>21&&s.metres<34&&s.lane===0&&!s.jump?(matchMedia('(pointer:coarse)').matches?'SWIPE UP  ↑':'JUMP  ↑'):'');
  write('pace',(s.speed/12.7).toFixed(2)+'×');
  $('trackFill').style.transform='scaleX('+((s.metres%100)/100)+')';

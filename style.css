@@ -190,3 +190,11 @@ body:not([data-state=menu]) #gear{display:none}
  color:#231235;border-radius:5px;font:bold 10px/1.15 sans-serif;letter-spacing:.04em
 }
 #audio[data-music=retry]::after{content:'RETRY'}
+
+#gap{transform-origin:left}
+#police,#pursuit{position:absolute;bottom:5px;background:#0b1435db;color:#e6faff;padding:2px 5px;border-radius:5px;font:clamp(10px,1.5vh,14px)/1 Speed;letter-spacing:.03em}
+#police{left:2px;border-left:3px solid #53caff}
+#pursuit{right:2px}
+#mirror.alert{outline-color:#ff6344;box-shadow:0 0 14px #ff5437b8}
+#mirror.alert #police{background:#b52525;border-color:#fff}
+#mirror.alert #gap{background:#ff6344}
