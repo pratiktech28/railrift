@@ -73,8 +73,10 @@ for(let n=0;n<23;n++){
  let el=document.createElement('b');el.style.cssText='bottom:'+Math.random()*32+'%;left:'+Math.random()*98+'%;animation-delay:-'+Math.random()*6+'s;animation-duration:'+(2+Math.random()*3)+'s';$('embers').append(el)
 }
 function home(){
+ const trigger=mode==='gear'?'gear':mode==='help'?'how':mode==='menu'?null:'go';
  setMode('menu');$('record').textContent=best.toLocaleString('en-IN')+' m';$('money').textContent=wallet.toLocaleString('en-IN');
- $('notice').textContent='';$('flash').style.opacity=0
+ $('notice').textContent='';$('flash').style.opacity=0;
+ if(trigger)$(trigger).focus({preventScroll:true})
 }
 home();
 function modal(kind,title,tag,html,button){
@@ -103,9 +105,10 @@ function gear(){
    if(wallet<outfits[i].price)return;
    wallet-=outfits[i].price;owned.push(i)
   }
-  wear=i;saved();gear()
+  wear=i;saved();gear();
+  $('info').querySelector('[data-index="'+i+'"]').focus({preventScroll:true})
  };
- $('resolution').onclick=()=>{sharp=!sharp;saved();gear()}
+ $('resolution').onclick=()=>{sharp=!sharp;saved();gear();$('resolution').focus({preventScroll:true})}
 }
 $('gear').onclick=gear;
 function stats(){return '<div class="stats"><div><small>DISTANCE</small>'+Math.floor(st.metres)+' m</div><div><small>COINS</small>'+st.coins+'</div><div><small>BEST</small>'+Math.max(best,Math.floor(st.metres))+' m</div></div><div class="totalPoints">'+display.format(points(st.metres,st.coins))+' PTS</div><div class="earnings">'+st.checkpoints+' checkpoints · '+st.bonus+' bonus coins included</div>'}
@@ -309,7 +312,18 @@ function act(a){
 }
 const keys={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down',Space:'up'};
 addEventListener('keydown',e=>{
- if(e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;
+ if(e.ctrlKey||e.metaKey||e.altKey)return;
+ if(e.key==='Tab'&&!$('overlay').hidden){
+  const buttons=[...$('overlay').querySelectorAll('button:enabled')]
+   .filter(button=>button.getClientRects().length);
+  if(!buttons.length)return;
+  const index=buttons.indexOf(document.activeElement);
+  const next=index<0?0:(index+(e.shiftKey?-1:1)+buttons.length)%buttons.length;
+  e.preventDefault();
+  buttons[next].focus();
+  return
+ }
+ if(e.repeat)return;
  if((e.code==='Space'||e.code==='Enter')&&document.activeElement?.tagName==='BUTTON')return;
  if(e.code==='KeyP'||e.code==='Escape'){if(mode==='play')pause();else if(mode==='pause')proceed();else if(mode==='help'||mode==='gear')home();return}
  if(!keys[e.code]&&e.code!=='Enter')return;e.preventDefault();
